@@ -59,6 +59,9 @@ ISSUERS: dict[str, dict] = {
         "project": "sechome",
         "tenant_cms_base_url": {
             "yunlin": "https://yunlin.4impact.cc",
+            # 新北、工商策進會正式站（Lani 2026-11-29 決定從舊 tplanet 切換；townway#72 #75）
+            "ntidipc": "https://ntidipc.ntsdgs.tw",
+            "newtaipei-city": "https://ntsdgs.4impact.cc",
         },
         "tenant_project_map": {
             "yunlin": "yunlin",
