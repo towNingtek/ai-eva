@@ -983,7 +983,7 @@ async def ask_pair(task: dict, data: Mapping, llm: Any = None) -> None:
         logger.debug("match task: 使用者提問訊息送出失敗", exc_info=True)
     try:
         from app.i18n.llm import with_output_language
-        model = llm if llm is not None else handler._default_llm()
+        model = llm if llm is not None else _text_llm()
         msgs = [("system", with_output_language(PAIR_SYSTEM, lang)),
                 ("user", json.dumps(ctx, ensure_ascii=False, indent=1))]
         out = await asyncio.to_thread(model.invoke, msgs)
@@ -1002,6 +1002,12 @@ async def ask_pair(task: dict, data: Mapping, llm: Any = None) -> None:
         cl.user_session.set("cms_history", hist[-12:])
     except Exception:  # noqa: BLE001
         pass
+
+
+def _text_llm():
+    """問 Eva／追問用：純文字回覆（handler._default_llm 是 JSON 模式，回白話會被拒：400 must contain 'json'）。"""
+    from app.core.llm import make_llm
+    return make_llm(temperature=0.3, streaming=False, json_mode=False)
 
 
 FOLLOW_SYSTEM = """你是媒合顧問助理 Eva。使用者剛完成一次媒合，下面是這次所有比較對象的已知結果（不重新判斷）。
@@ -1046,7 +1052,7 @@ async def on_followup(text: str, llm: Any = None) -> bool:
     hist = cl.user_session.get("cms_history") or []
     try:
         from app.i18n.llm import with_output_language
-        model = llm if llm is not None else handler._default_llm()
+        model = llm if llm is not None else _text_llm()
         msgs = [("system", with_output_language(FOLLOW_SYSTEM, lang)),
                 ("user", "這次媒合的結果：\n" + json.dumps(data, ensure_ascii=False, indent=1))]
         msgs += [(h["role"], h["content"]) for h in hist[-6:] if h.get("role") in ("user", "assistant")]
