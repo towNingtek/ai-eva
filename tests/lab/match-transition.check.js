@@ -108,6 +108,7 @@ let browser;
   ok(await g.evaluate(() => document.documentElement.dataset.livePhase) === 'comparing', 'phase = comparing');
   ok((await g.evaluate(() => document.getElementById('liveBanner')?.textContent || '')).includes('比對互補'), 'banner says comparing');
   ok(await g.evaluate(() => document.querySelectorAll('[data-live-judging]').length) === 0, 'no judging halo once all are judged');
+  ok(await g.evaluate(() => TRACKS.filter(t => !t.peer).length) === 0, 'no complementary links are drawn while still comparing');
 
   // 3. 完成 → 連線依序畫出，最後顯示「完成」
   await push(at(12));
