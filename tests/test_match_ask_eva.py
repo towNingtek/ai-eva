@@ -115,3 +115,12 @@ def test_consent_understands_ja_ko():
     from app.matching import writeback as wb
     assert wb.parse_consent("はい") and wb.parse_consent("네")
     assert not wb.parse_consent("いいえ") and not wb.parse_consent("아니요")
+
+
+def test_ask_eva_uses_text_mode_model(monkeypatch):
+    """問 Eva／追問回的是白話，不能用 JSON 模式（實站 400：messages must contain the word 'json'）。"""
+    seen = {}
+    import app.core.llm as llm_mod
+    monkeypatch.setattr(llm_mod, "make_llm", lambda **kw: seen.update(kw) or object())
+    task._text_llm()
+    assert seen.get("json_mode") is False
