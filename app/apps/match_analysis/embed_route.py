@@ -18,6 +18,9 @@ EMBED = ROOT / "public" / "workspace" / "embed.html"
 TASK_JS = ROOT / "public" / "workspace" / "match-task.js"
 # #215：建議卡（收藏／略過／補資料／寄站內邀請）由 public/tangle/match-cards.js 畫在任務面板下方
 CARDS_JS = ROOT / "public" / "tangle" / "match-cards.js"
+GALAXY = ROOT / "public" / "tangle" / "tangle-match.html"
+# 星圖頁載入的兩支只給真實媒合用的腳本：原本寫死 ?v=live-match，CDN 一直給舊檔（2026-11-30 過場上線後實測）。
+GALAXY_ASSETS = ("match-orbit-live.js", "galaxy-i18n.js")
 MARK = "match-task.js"
 CARDS_MARK = "match-cards.js"
 
@@ -51,6 +54,14 @@ def inject(html: str) -> str:
     return html
 
 
+def galaxy_html(text: str | None = None) -> str:
+    """星圖頁：把 GALAXY_ASSETS 的 ?v=live-match 換成檔案內容雜湊（#240 同法）。"""
+    html = GALAXY.read_text(encoding="utf-8") if text is None else text
+    for name in GALAXY_ASSETS:
+        html = html.replace(f"./{name}?v=live-match", f"./{name}?v={content_hash(GALAXY.parent / name)}")
+    return html
+
+
 def wants(query) -> bool:
     from .task import LIVE_VERSION
     return query.get("mode") == "match" and query.get("v") == LIVE_VERSION
@@ -72,7 +83,7 @@ def install(app=None) -> bool:
         return False
     routes = app.router.routes
     if any(getattr(r, "_match_task_embed", False) for r in routes):
-        return True
+        return True   # 兩條路由一起裝，已裝過就都在
 
     async def embed(request):
         if not wants(request.query_params):
@@ -83,4 +94,13 @@ def install(app=None) -> bool:
     route = Route(f"{prefix}/public/workspace/embed.html", embed, methods=["GET"])
     route._match_task_embed = True
     routes.insert(0, route)
+
+    async def galaxy(request):
+        if request.query_params.get("liveMatch") != "1":
+            return FileResponse(GALAXY)
+        return HTMLResponse(galaxy_html(), headers={"Cache-Control": "no-store"})
+
+    groute = Route(f"{prefix}/public/tangle/tangle-match.html", galaxy, methods=["GET"])
+    groute._match_task_galaxy = True
+    routes.insert(0, groute)
     return True
