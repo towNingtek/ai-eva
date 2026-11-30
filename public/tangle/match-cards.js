@@ -65,7 +65,7 @@
       title: '媒合建議卡', note: '依這次判斷排出的建議；要不要聯絡、怎麼開始由你決定。寄站內邀請前會再請你確認。',
       basis: {show: '看依據', hide: '收起依據'}, rules: names => `依據規則：${names}`, ruleText: '規則說明',
       whyFallback: '符合媒合規則，可以先聊聊看。',
-      thin: '這一案的計畫理念資訊太少，還無法判斷能怎麼合作', askInfo: '請對方補資料',
+      thin: '這一案的計畫理念資訊太少，還無法判斷能怎麼合作', askInfo: '補充我方資料',
     },
     en: {
       ops: {favorite: 'Save', skip: 'Skip', supplement: 'Add details'},
@@ -84,7 +84,7 @@
       title: 'Matching suggestions', note: 'Suggestions ranked from this run. You decide whether and how to get in touch; we will ask you to confirm before any site invitation is sent.',
       basis: {show: 'See the basis', hide: 'Hide the basis'}, rules: names => `Rules applied: ${names}`, ruleText: 'About the rules',
       whyFallback: 'Meets the matching rules; worth a first conversation.',
-      thin: 'This plan says too little about its philosophy to tell how you could work together yet', askInfo: 'Ask them to add details',
+      thin: 'This plan says too little about its philosophy to tell how you could work together yet', askInfo: 'Add details on our side',
     },
     ja: {
       ops: {favorite: 'お気に入り', skip: 'スキップ', supplement: '情報を補う'},
@@ -100,7 +100,7 @@
       title: 'マッチングの提案カード', note: '今回の判定から並べた提案です。連絡するか、どう始めるかはあなたが決めます。サイト内招待を送る前にもう一度確認します。',
       basis: {show: '根拠を見る', hide: '根拠を閉じる'}, rules: names => `根拠のルール：${names}`, ruleText: 'ルールの説明',
       whyFallback: 'マッチングのルールに合っています。まず話してみましょう。',
-      thin: 'この案は計画の理念の情報が少なすぎて、どう協力できるかまだ判断できません', askInfo: '相手に情報の補足をお願いする',
+      thin: 'この案は計画の理念の情報が少なすぎて、どう協力できるかまだ判断できません', askInfo: 'こちらの情報を補う',
     },
     ko: {
       ops: {favorite: '즐겨찾기', skip: '건너뛰기', supplement: '정보 보완'},
@@ -116,7 +116,7 @@
       title: '매칭 제안 카드', note: '이번 판단으로 정렬한 제안입니다. 연락할지, 어떻게 시작할지는 직접 정하세요. 사이트 내 초대를 보내기 전에 다시 확인합니다.',
       basis: {show: '근거 보기', hide: '근거 접기'}, rules: names => `근거 규칙: ${names}`, ruleText: '규칙 설명',
       whyFallback: '매칭 규칙에 맞습니다. 먼저 이야기해 보세요.',
-      thin: '이 안은 계획 이념 정보가 너무 적어 어떻게 협력할지 아직 판단할 수 없습니다', askInfo: '상대방에게 정보 보완 요청',
+      thin: '이 안은 계획 이념 정보가 너무 적어 어떻게 협력할지 아직 판단할 수 없습니다', askInfo: '우리 쪽 정보 보완',
     },
   };
   window.__MATCH_CARDS_I18N = MATCH_I18N;

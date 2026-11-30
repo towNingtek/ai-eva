@@ -41,9 +41,10 @@ logger = logging.getLogger(__name__)
 
 TASK_DIR = ROOT / "data" / "matching" / "tasks"
 KIND = "match_task"
-ACTIONS = ("get", "select", "new", "explain", "card_action", "invite", "readiness", "ready_answer", "ready_undo")
+ACTIONS = ("get", "select", "new", "explain", "ask_pair", "card_action", "invite", "readiness", "ready_answer", "ready_undo")
 CARD_TOP_N = 3
 LIVE_VERSION = "live-match"
+FOLLOWUP_ACTION = "ma_followup"   # 完成後的常見問題按鈕（handler.py 註冊 callback）
 DEFAULT_PROJECTS = "sechome"
 ACTIVE_STATES = {"loading", "running"}
 LIST_CONCURRENCY = 4      # #232 清單背景補齊名稱時同時讀幾案
@@ -360,6 +361,10 @@ async def handle_event(path: Path, runtime, data: Mapping, llm: Any = None,
     if action == "explain":
         if task["status"] == "done":
             await explain(task, data)
+        return
+    if action == "ask_pair":
+        if task["status"] == "done":
+            _keep(asyncio.create_task(ask_pair(task, data)))
         return
     if action in ("card_action", "invite"):
         if task["status"] == "done":
@@ -721,7 +726,9 @@ async def _run(path: Path, task: dict, runtime, llm: Any) -> None:
         task.pop("preview", None)
         task.update(status="done")
         try:
-            await cl.Message(content=summary(task)).send()
+            lang = _lang()
+            acts = [cl.Action(name=FOLLOWUP_ACTION, label=q, payload={"q": q}) for q in followup_questions(task, lang)]
+            await cl.Message(content=summary(task), actions=acts).send()
         except Exception:  # noqa: BLE001
             logger.exception("match task: 摘要送出失敗")
     except Exception:  # noqa: BLE001
@@ -821,9 +828,14 @@ async def on_card(path: Path, task: dict, runtime, data: Mapping) -> None:
         await flow.record_action(task.get("run_id"), op, target=target, actor=actor,
                                  payload={"result": res.get("status"), "reason": res.get("reason")})
         if op == flow.SUPPLEMENT:
-            question = card["fields"].get(cards.F_CONFIRM) or "請補充這次合作還需要確認的事。"
+            from app.matching import i18n as mi18n
+            lang = _lang()
+            question = str(card["fields"].get(cards.F_CONFIRM) or "").strip()
+            # 待確認是「不足」（或空白）時不要只丟「不足」給使用者（yillkid 2026-11-30）→ 改問明確的問題
+            if not question or question in (cards.INSUFFICIENT, mi18n.msg("insufficient", lang)):
+                question = mi18n.msg("supplement.q", lang, name=card["name"])
             task["clarify"] = {"target": target, "uuid": a, "question": question}
-            await _say(f"**補資料｜{card['name']}**\n\n{question}\n\n請直接在對話回覆，Eva 會記在這次媒合。")
+            await _say(mi18n.msg("supplement.ask", lang, name=card["name"], q=question))
     _save(path, task)
     await _publish(task)
 
@@ -836,8 +848,15 @@ async def answer_clarify(path: Path, runtime, answer: str, ask) -> dict | None:
         return None
     task["clarify"] = None
     _save(path, task)
+    from app.matching import i18n as mi18n
+
+    async def ask_with_preview(_prompt):
+        # 同意前先給使用者看要附加的確切文字（網站另會加一行來源標註）；yillkid 2026-11-24 的要求
+        out = ask(mi18n.msg("supplement.preview", _lang(), text=answer.strip()))
+        return await out if asyncio.iscoroutine(out) else out
+
     out = await flow.writeback_with_record(runtime, task.get("run_id"), uuid=pending["uuid"],
-                                           question=pending["question"], answer=answer, ask=ask)
+                                           question=pending["question"], answer=answer, ask=ask_with_preview)
     task = _load(path) or task
     task.setdefault("card_state", {}).setdefault(pending["target"], {})["supplement"] = out.get("result")
     _save(path, task)
@@ -898,6 +917,152 @@ def summary(task: dict, lang: str | None = None) -> str:
         lines += ["", mi18n.msg("summary.cards", lang, n=len(task["cards"]))]
     lines += ["", mi18n.msg("summary.explain", lang), mi18n.msg("summary.note", lang)]
     return "\n".join(lines)
+
+
+# ── 問 Eva（比較表每一列的「問 Eva」；yillkid 2026-11-30）─────────────────────────
+# 在右邊 Eva 對話：先顯示使用者這一問，再由 Eva 依這次已存的結果（不重判）用白話說明這一對，可接著追問。
+
+PAIR_SYSTEM = """你是媒合顧問助理 Eva。根據下面這一對計畫在「這次媒合」的已知結果，用白話向發起人說明兩案的關係。
+規則：
+- 只根據提供的資料，不要臆測；不要重新判斷，也不要給分數或百分比。
+- 先一句話說這一對是哪種狀態、屬於哪一種關係（互補＝一方需要、另一方能提供；可聯合或交流＝兩邊都能提供同一類；
+  共同尋找第三方＝兩邊都需要同一類）；沒有互補時講清楚不是互補。
+- 列出 2–4 個具體的類別，每個附一小段雙方計畫原文（用「」引用、照抄不改）。
+- 最後給一個可以先開始談的小事，並提醒「要不要聯絡由你決定」。
+- 專案名稱一字不改照抄。不要出現能力類別代號（例如 B1）。全文不超過 250 字，用條列。"""
+
+
+def pair_context(task: dict, pb: str) -> dict | None:
+    """這一對的依據：狀態、各關係的類別與雙方原文、建議卡欄位（若有）。"""
+    res = task.get("result") or {}
+    a = res.get("a")
+    pr = next((p for p in res.get("pairs") or [] if p.get("pa") == a and p.get("pb") == pb), None)
+    if not pr:
+        return None
+    projects = {p["pid"]: p for p in res.get("projects") or []}
+    keys = res.get("keys") or {}
+    A, B = projects.get(a) or {}, projects.get(pb) or {}
+    a_name, b_name = A.get("name") or a, B.get("name") or pb
+
+    def quotes(p, k):
+        return list(((p.get("match") or {}).get(k) or {}).get("evidence") or [])[:2]
+
+    rel = pr.get("relations") or {}
+    out = {"發起計畫": a_name, "對象計畫": b_name, "狀態": pr.get("status_text"),
+           "數量": {"互補": pr["counts"]["complement"], "共同尋找第三方": pr["counts"]["third"],
+                  "可聯合或交流": pr["counts"]["peer"]}, "關係": []}
+    for it in rel.get(pair.REL_COMPLEMENT) or []:
+        k = it.get("key")
+        need = projects.get(it.get("need")) or {}
+        offer = projects.get(it.get("offer")) or {}
+        out["關係"].append({"種類": "互補", "類別": keys.get(k, k), "需要的一方": need.get("name"),
+                          "能提供的一方": offer.get("name"),
+                          "原文": {need.get("name", ""): quotes(need, k), offer.get("name", ""): quotes(offer, k)}})
+    for kind, label in ((pair.REL_PEER, "可聯合或交流"), (pair.REL_THIRD_PARTY, "共同尋找第三方")):
+        for k in rel.get(kind) or []:
+            out["關係"].append({"種類": label, "類別": keys.get(k, k),
+                              "原文": {a_name: quotes(A, k), b_name: quotes(B, k)}})
+    card = _card(task, pb)
+    if card:
+        out["建議卡"] = {k: v for k, v in (card.get("fields") or {}).items() if v and v not in ("不足",)}
+    return out
+
+
+async def ask_pair(task: dict, data: Mapping, llm: Any = None) -> None:
+    """「問 Eva」：使用者這一問 → Eva 依已存結果說明這一對（失敗時退回程式組字的說明）。"""
+    pb = data.get("pb")
+    ctx = pair_context(task, pb) if isinstance(pb, str) else None
+    if ctx is None:
+        return
+    lang = _lang()
+    from app.matching import i18n as mi18n
+    question = mi18n.msg("ask.pair", lang, a=ctx["發起計畫"], b=ctx["對象計畫"])
+    try:
+        await cl.Message(content=question, author="user", type="user_message").send()
+    except Exception:  # noqa: BLE001
+        logger.debug("match task: 使用者提問訊息送出失敗", exc_info=True)
+    try:
+        from app.i18n.llm import with_output_language
+        model = llm if llm is not None else handler._default_llm()
+        msgs = [("system", with_output_language(PAIR_SYSTEM, lang)),
+                ("user", json.dumps(ctx, ensure_ascii=False, indent=1))]
+        out = await asyncio.to_thread(model.invoke, msgs)
+        text = str(getattr(out, "content", out) or "").strip()
+    except Exception:  # noqa: BLE001
+        logger.exception("match task: 問 Eva 失敗，改用已存結果的文字說明")
+        text = ""
+    if not text:
+        text = explain_text(task, {"pa": task["result"]["a"], "pb": pb}) or ""
+    if text:
+        await _say(text)
+    # 存進對話紀錄，使用者接著追問時 Eva 知道剛剛在講哪一對
+    try:
+        hist = cl.user_session.get("cms_history") or []
+        hist += [{"role": "user", "content": question}, {"role": "assistant", "content": text}]
+        cl.user_session.set("cms_history", hist[-12:])
+    except Exception:  # noqa: BLE001
+        pass
+
+
+FOLLOW_SYSTEM = """你是媒合顧問助理 Eva。使用者剛完成一次媒合，下面是這次所有比較對象的已知結果（不重新判斷）。
+回答使用者的問題：只根據提供的資料，不要臆測，不給分數或百分比；引用計畫原文時用「」照抄；
+專案名稱一字不改照抄；不要出現能力類別代號（例如 B1）。若問到要不要聯絡，提醒「要不要聯絡由你決定」。
+用條列、白話，300 字以內。資料不夠回答時直接說還不知道，並建議可以先問對方什麼。"""
+
+
+def task_context(task: dict) -> dict | None:
+    res = task.get("result") or {}
+    if not res.get("pairs"):
+        return None
+    pairs = [c for c in (pair_context(task, p["pb"]) for p in res["pairs"] if p.get("pa") == res.get("a")) if c]
+    return {"發起計畫": (pairs[0]["發起計畫"] if pairs else ""), "比較對象": pairs}
+
+
+def followup_questions(task: dict, lang: str) -> list[str]:
+    """完成後 Eva 主動附的常見問題（2–3 個）。"""
+    from app.matching import i18n as mi18n
+    res = task.get("result") or {}
+    comp = sum(p["counts"]["complement"] for p in res.get("pairs") or [] if p.get("pa") == res.get("a"))
+    qs = [mi18n.msg("fq.first", lang)]
+    qs.append(mi18n.msg("fq.why_no_complement" if comp == 0 else "fq.complement_start", lang))
+    qs.append(mi18n.msg("fq.ask_them", lang))
+    return qs
+
+
+async def on_followup(text: str, llm: Any = None) -> bool:
+    """媒合完成後在對話打字追問（工具標籤還在，訊息會進 match_analysis）→ Eva 依這次結果回答。"""
+    if not (text or "").strip():
+        return False
+    ctx = context()
+    if ctx is None:
+        return False
+    task = _load(ctx[0])
+    if not task or task.get("status") != "done":
+        return False
+    data = task_context(task)
+    if data is None:
+        return False
+    lang = _lang()
+    hist = cl.user_session.get("cms_history") or []
+    try:
+        from app.i18n.llm import with_output_language
+        model = llm if llm is not None else handler._default_llm()
+        msgs = [("system", with_output_language(FOLLOW_SYSTEM, lang)),
+                ("user", "這次媒合的結果：\n" + json.dumps(data, ensure_ascii=False, indent=1))]
+        msgs += [(h["role"], h["content"]) for h in hist[-6:] if h.get("role") in ("user", "assistant")]
+        msgs.append(("user", text))
+        out = await asyncio.to_thread(model.invoke, msgs)
+        reply = str(getattr(out, "content", out) or "").strip()
+    except Exception:  # noqa: BLE001
+        logger.exception("match task: 追問失敗")
+        reply = ""
+    if not reply:
+        from app.matching import i18n as mi18n
+        reply = mi18n.msg("fq.failed", lang)
+    await _say(reply)
+    hist += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
+    cl.user_session.set("cms_history", hist[-12:])
+    return True
 
 
 def explain_text(task: dict, data: Mapping) -> str | None:

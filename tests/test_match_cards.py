@@ -138,7 +138,8 @@ def test_six_fields_and_insufficient():
     # 程式組字的卡：沒有依據的欄位不臆測
     rest = {c["target"]: c for c in cards[1:]}
     assert rest["none"]["fields"]["為何推薦"] == "不足"
-    assert rest["none"]["fields"]["互補性"] == "不足"
+    # 2026-11-30：沒有互補但兩邊都能提供同一類 → 互補性寫出「可聯合或交流」，不再是「不足」
+    assert "可以聯合或交流" in rest["none"]["fields"]["互補性"]
     for c in cards[1:]:
         assert c["fields"]["建議合作"] == "不足"
         assert c["fields"]["風險"] == "不足"
@@ -242,3 +243,28 @@ def test_prompt_loads():
     p = cd.load_prompt()
     assert p["system"] and "{{context}}" in p["user"]
     assert "不足" in p["system"]
+
+
+
+# ── (h) 沒有互補不代表沒有內容（yillkid 2026-11-30：整張卡都是「不足」）──────────
+
+def test_no_complement_still_gives_llm_the_peer_basis():
+    """沒有互補、但兩邊都能提供同一類：給 LLM 的內容要有「其他關係」＋雙方原文，程式整理的互補性也要有字。"""
+    seen = []
+
+    def spy(messages):
+        seen.append(messages)
+        return json.dumps({"互補性": "兩案都能提供空間", "互惠價值": "交流", "建議合作": "一起辦活動",
+                           "待確認": "時間", "風險": "不足"}, ensure_ascii=False)
+
+    _, cards, _ = run([T_NONE, T_ONE2], top_n=2, llm=spy)
+    none_card = next(c for c in cards if c["target"] == "none")
+    i = [c["target"] for c in cards].index("none")
+    msg = seen[i][1]
+    content = msg["content"] if isinstance(msg, dict) else msg[1]
+    ctx = json.loads(content.rsplit("<context>", 1)[1].split("</context>")[0].strip())
+    other = ctx.get("其他關係") or []
+    assert other and other[0]["關係"] == "可聯合或交流" and other[0]["類別"] == "空間與場域"
+    assert any(v for v in other[0]["雙方原文"].values())                 # 雙方原文有給
+    assert "可以聯合或交流" in ctx["程式整理"]["互補性"]
+    assert none_card["fields"]["互補性"] == "兩案都能提供空間"            # LLM 有依據就寫得出來
