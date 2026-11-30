@@ -131,6 +131,7 @@ let browser;
   // 結尾數字＝比較表（A 與各對象的 counts 加總），不是星圖上所有線
   const want = result.pairs.reduce((m, p) => ({c: m.c + p.counts.complement, t: m.t + p.counts.third, q: m.q + p.counts.peer}), {c: 0, t: 0, q: 0});
   ok(final.includes(`互補 ${want.c}`), `summary counts complements like the table (${final})`);
+  ok(final.includes('有疑問可以在右邊問 Eva'), 'summary points to asking Eva on the right');
 
   // 聚焦後一定回得去：左上「← 回到總覽」、Esc、重設
   const focusOf = () => g.evaluate(() => focus);
