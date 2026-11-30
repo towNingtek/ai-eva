@@ -924,6 +924,7 @@ document.getElementById("bIdle").onclick=e=>{IDLE=!IDLE;e.target.classList.toggl
 document.getElementById("bRelax").onclick=()=>{unpinAll();tick(260);render();buildParticles();};
 document.getElementById("bFlow").onclick=e=>{flowOn=!flowOn;e.target.classList.toggle("on",flowOn);if(!flowOn&&ctx)ctx.clearRect(0,0,Wd,Hd);};
 function syncMode(){document.getElementById("mNet").classList.toggle("on",!focus);
+  const ov=document.getElementById("focusBack");if(ov)ov.classList.toggle("on",!!focus);
   document.getElementById("mFoc").classList.toggle("on",!!focus);
   document.getElementById("netPanel").style.display=focus?"none":"block";
   document.getElementById("focPanel").style.display=focus?"block":"none";}
@@ -981,7 +982,7 @@ document.getElementById("mFoc").onclick=()=>{if(!focus){focus=P[0].id;syncMode()
     VX=Wd/2-(Wd/2-VX)*(VZ/old); VY=Hd/2-(Hd/2-VY)*(VZ/old);
     render(); buildParticles(); updZ();
   };
-  window.zoomFit=function(){ VZ=1; VX=0; VY=0; render(); buildParticles(); updZ(); };
+  window.zoomFit=function(){ focus=null; if(typeof syncMode==='function')syncMode(); VZ=1; VX=0; VY=0; render(); buildParticles(); updZ(); };   // 重設＝回到總覽（yillkid 2026-11-30）
   window.updZ=updZ;
 })();
 
@@ -1119,9 +1120,20 @@ computeVis();bigBang();initCanvas();syncMode();render();buildParticles();buildSp
  tag.dataset.livePhase='reveal';
  const total=BR.length;window.LIVE_REVEAL={n:0};
  say(GT('比對完成，正在畫出關係'),false);render();buildParticles();
+ // 結尾：和比較表同一套數字——只算 A 與各對象（伺服器 pairs[].counts），不是星圖上所有線（含對象彼此之間）。
+ const G=YL.liveMatch||{},aPid=String(G.a||(P[0]&&P[0].pid)||'');
+ const sum={complement:0,third:0,peer:0};
+ (G.pairs||[]).forEach(pr=>{if(String(pr.pa)!==aPid&&String(pr.pb)!==aPid)return;const c=pr.counts||{};
+   sum.complement+=c.complement||0;sum.third+=c.third||0;sum.peer+=c.peer||0;});
+ const parts=[[sum.complement,'互補'],[sum.third,'共同尋找第三方'],[sum.peer,'可聯合或交流']].filter(x=>x[0]>0).map(x=>GT(x[1])+' '+x[0]);
+ // 3–4 案時「共同尋找第三方」「可聯合或交流」只畫在聚焦的那一案周圍（yillkid 2026-11-15）→ 教使用者點 A
+ const needFocus=P.length>2&&(sum.third+sum.peer)>0;
+ const summary=(parts.length?GT('完成')+'：'+parts.join('、'):GT('完成：A 與這些對象之間沒有找到關係'))+(needFocus?GT('。點 A 看交流與第三方的線'):'');
  let i=0;const finish=()=>{window.LIVE_REVEAL=null;render();buildParticles();
-     say(total?GT('完成')+'：'+total+' '+GT('條關係'):GT('完成：這次沒有找到互補關係'),false);tag.dataset.livePhase='done';
-     setTimeout(()=>{tag.style.opacity='0';setTimeout(()=>tag.remove(),700)},2200)};
+     say(summary,false);tag.dataset.livePhase='done';tag.dataset.summary=JSON.stringify(sum);
+     // 數字要讓人看清楚：停到使用者點星圖或 8 秒後才淡出
+     const hide=()=>{tag.style.opacity='0';setTimeout(()=>tag.remove(),700)};
+     document.getElementById('svg').addEventListener('pointerdown',hide,{once:true});setTimeout(hide,8000)};
  const step=()=>{if(i>=total){finish();return}i++;LIVE_REVEAL.n=i;render();buildParticles();setTimeout(step,Math.max(220,1600/Math.max(1,total)))};
  setTimeout(step,ENT_MS+300);
 })();
@@ -1136,7 +1148,13 @@ computeVis();bigBang();initCanvas();syncMode();render();buildParticles();buildSp
  const st=document.createElement('style');st.textContent='#mfBack{position:absolute;right:14px;top:12px;z-index:14;display:none;font:12px inherit;font-family:inherit;color:#8fd8cf;background:rgba(16,21,28,.82);border:1px solid #2a3540;border-radius:8px;padding:5px 11px;cursor:pointer}#mfBack.on{display:block}';document.head.appendChild(st);
  const back=document.createElement('button');back.id='mfBack';back.type='button';back.textContent=GT('← 返回兩個星系');back.setAttribute('data-mf-back','');back.onclick=e=>{e.stopPropagation();mfLeave()};
  (document.getElementById('stage')||document.body).appendChild(back);
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mf)mfLeave()});
+ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(mf){mfLeave();return}
+   if(focus){focus=null;syncMode();draw();}});   // Esc：先離開一對，再離開聚焦回到總覽
+ // 聚焦一顆行星時，左上角「← 回到總覽」（點空白處也能回去，但不好找；yillkid 2026-11-30）
+ const ovst=document.createElement('style');ovst.textContent='#focusBack{position:absolute;left:14px;top:12px;z-index:14;display:none;font:12px inherit;font-family:inherit;color:#8fd8cf;background:rgba(16,21,28,.82);border:1px solid #2a3540;border-radius:8px;padding:5px 11px;cursor:pointer}#focusBack.on{display:block}#focusBack:hover{border-color:#8fd8cf}';document.head.appendChild(ovst);
+ const ov=document.createElement('button');ov.id='focusBack';ov.type='button';ov.textContent=GT('← 回到總覽');ov.setAttribute('data-focus-back','');
+ ov.onclick=e=>{e.stopPropagation();if(mf)mfLeave();focus=null;syncMode();draw();};
+ (document.getElementById('stage')||document.body).appendChild(ov);syncMode();
  const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
  function anim(to,done){cancelAnimationFrame(mfRaf);const from=mfT,t0=performance.now(),D=matchMedia('(prefers-reduced-motion: reduce)').matches?0:600;
   const step=now=>{const k=D?1:Math.min(1,(now-t0)/D);mfT=from+(to-from)*ease(k);render();buildParticles();if(k<1)mfRaf=requestAnimationFrame(step);else done&&done()};mfRaf=requestAnimationFrame(step)}

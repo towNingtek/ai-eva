@@ -128,6 +128,23 @@ let browser;
   ok(seen.has('reveal'), 'reveal phase is shown');
   ok(sawPartial || maxRoutes === 0, 'links appear one by one (partial state observed)');
   ok(final.startsWith('完成'), `ends with 完成 (${final})`);
+  // 結尾數字＝比較表（A 與各對象的 counts 加總），不是星圖上所有線
+  const want = result.pairs.reduce((m, p) => ({c: m.c + p.counts.complement, t: m.t + p.counts.third, q: m.q + p.counts.peer}), {c: 0, t: 0, q: 0});
+  ok(final.includes(`互補 ${want.c}`), `summary counts complements like the table (${final})`);
+
+  // 聚焦後一定回得去：左上「← 回到總覽」、Esc、重設
+  const focusOf = () => g.evaluate(() => focus);
+  const focusOn = () => g.evaluate(() => { focus = P[1].id; syncMode(); draw(); });
+  await focusOn();
+  ok(await g.locator('#focusBack').isVisible(), 'focusing a planet shows ← 回到總覽');
+  await g.locator('#focusBack').click();
+  ok(await focusOf() === null && !(await g.locator('#focusBack').isVisible()), '← 回到總覽 returns to the overview and hides itself');
+  await focusOn();
+  await g.locator('body').press('Escape');
+  ok(await focusOf() === null, 'Esc returns to the overview');
+  await focusOn();
+  await g.locator('#zFit').click();
+  ok(await focusOf() === null, 'reset (⛶) also returns to the overview');
 
   // 4. 比較表：在星圖上的對象顯示「在星圖中定位」，第 4 個沒畫上的才顯示「放進星圖」
   const labels = await panel.locator('[data-match-show]').allTextContents();
