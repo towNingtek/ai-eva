@@ -498,6 +498,7 @@ function render(){
     hit.setAttribute('stroke-width',6);hit.onpointerdown=ev=>{ev.stopPropagation();ev.preventDefault();go(ev)};hit.onclick=ev=>ev.stopPropagation();hit.onkeydown=e=>{if(e.key==='Enter')go(e)};PEERHIT.push(hit)})});
   BR.forEach((b,bi)=>{
     if(!VIS.has(bi)) return;
+    if(window.LIVE_REVEAL&&bi>=LIVE_REVEAL.n) return;   // 過場：完成時一條條畫出來
     if(focus && b.from!==focus && b.to!==focus) return;
     const A=tipOf(byId(b.from),b.tag,"o"), B=tipOf(byId(b.to),b.tag,"n");
     const st=b.strength;                         // 0 ~ 1
@@ -577,6 +578,14 @@ function render(){
     const col=isF?"#2dd4bf":(s?COL[s.st]:"#5f6b7a");
     const r=(isF?24:21)*(.45+.55*ENT);
     drawPlanet(g,a,r,p.id,isF);LBL.push({body:true,x:a.x,y:a.y,r:r+3});
+    if(p.judging){   // 過場：還沒判完的行星——變暗、外圈轉動的虛線光暈、標「判斷中」
+      g.appendChild(el('circle',{cx:a.x,cy:a.y,r:r,fill:'#060a10',opacity:.55,'pointer-events':'none'}));
+      const rot=(performance.now()/1000*60)%360;
+      g.appendChild(el('circle',{cx:a.x,cy:a.y,r:r+7,fill:'none',stroke:'#8fd3ff','stroke-width':1.1,'stroke-dasharray':'6 9',opacity:.75,
+        transform:`rotate(${rot.toFixed(1)} ${a.x} ${a.y})`,'pointer-events':'none','data-live-judging':p.pid||p.id}));
+      const jt=el('text',{x:a.x,y:a.y-r-12/VZ,'text-anchor':'middle',fill:'#8fd3ff','font-size':(10/VZ).toFixed(2),'font-family':'sans-serif'});
+      jt.textContent=GT('判斷中');g.appendChild(jt);
+    }
     if(a.pin) g.appendChild(el("circle",{cx:a.x,cy:a.y,r:r+5,fill:"none",stroke:"#2dd4bf",
       "stroke-width":.5,opacity:".16"}));
     if(LOD>=1||isF){
@@ -725,6 +734,9 @@ function frame(){
     tick(1);
     render(); buildParticles();
     if(bang>2.6){ bang=null; IDLE=true; }       // 爆炸結束 → 進入待機微動
+  } else if(!drag && typeof YL!=='undefined' && YL.livePhase && YL.livePhase!=='done' && P.some(p=>p.judging)){
+    idleT++;
+    if(idleT%3===0){ render(); }            // 過場：判斷中光暈持續轉動
   } else if(IDLE && !drag){
     idleT++;
     if(idleT%2===0){ tick(1); render(); buildParticles(); }  // 30fps 更新，省效能
@@ -1085,6 +1097,33 @@ computeVis();bigBang();initCanvas();syncMode();render();buildParticles();buildSp
  function entStep(){const t=Math.min(1,Math.max(0,(performance.now()-ENT_T0)/ENT_MS));ENT=entEase(t);VZ=1+(ENT_Z-1)*ENT;VX=Wd/2*(1-VZ);VY=Hd/2*(1-VZ);bang=null;tick(1);render();buildParticles();if(window.updZ)updZ();if(t<1)requestAnimationFrame(entStep)}
  tick=function(n){if(!focus&&!drag){const time=performance.now()/1000;P.forEach((p,i)=>{const a=pos[p.id];if(!a.pin){if(P.length>2){const c=(P.length===3?[[.24,.32],[.76,.32],[.5,.78]]:[[.22,.30],[.78,.30],[.22,.76],[.78,.76]])[i];a.x=Wd*(.5+(c[0]-.5)*ENT)+Math.sin(time*.14+i)*3;a.y=Hd*(.5+(c[1]-.5)*ENT)+Math.cos(time*.12+i)*4;a.vx=0;a.vy=0;return}if(Wd<700){const fy=Hd*(i===0?.30:.70),sy=Hd*(i===0?.42:.58);a.x=Wd*.5+Math.sin(time*.14+i)*3;a.y=sy+(fy-sy)*ENT+Math.cos(time*.12+i)*4;a.vx=0;a.vy=0;return}const fx=Wd*(i===0?.27:.73),sx=Wd*(i===0?.42:.58);a.x=sx+(fx-sx)*ENT+Math.sin(time*.14+i)*3;a.y=Hd*.50+Math.cos(time*.12+i)*4;a.vx=0;a.vy=0}});return;}layoutTick(n)};
  bang=null;focus=null;P.forEach(p=>pos[p.id].pin=false);tick(1);requestAnimationFrame(entStep);
+// ── 過場（yillkid 2026-11-30，方案 C）：判斷中／比對中提示、完成時連線依序畫出再顯示「完成」 ──
+(function(){
+ if(typeof YL==='undefined'||!YL.livePhase)return;   // YL 是 const，不在 window 上
+ const stage=document.getElementById('stage');
+ const tag=document.createElement('div');
+ tag.id='liveBanner';tag.setAttribute('role','status');tag.setAttribute('aria-live','polite');
+ Object.assign(tag.style,{position:'absolute',top:'12px',left:'50%',transform:'translateX(-50%)',padding:'6px 14px',borderRadius:'999px',
+   background:'rgba(10,18,28,.82)',border:'1px solid rgba(143,211,255,.35)',color:'#cfe9ff',font:'500 13px sans-serif',
+   pointerEvents:'none',zIndex:5,transition:'opacity .6s',whiteSpace:'nowrap'});
+ const dots=document.createElement('span');dots.style.display='inline-block';dots.style.width='1.4em';dots.style.textAlign='left';
+ const say=(t,anim)=>{tag.textContent=t;if(anim)tag.appendChild(dots);tag.style.opacity='1';};
+ let dn=0;const dt=setInterval(()=>{dn=(dn+1)%4;dots.textContent='.'.repeat(dn)},400);
+ (stage||document.body).appendChild(tag);
+ if(YL.livePhase==='judging'){const n=P.filter(p=>p.judging).length;say(GT('正在判斷各案的需要與能提供')+'（'+(P.length-n)+'／'+P.length+'）',true);tag.dataset.livePhase='judging';return}
+ if(YL.livePhase==='comparing'){say(GT('都判斷完了，正在比對互補'),true);tag.dataset.livePhase='comparing';return}
+ clearInterval(dt);
+ if(!YL.liveReveal||ENT_RM){tag.remove();return}
+ // 完成：連線一條條畫出，最後顯示「完成」再淡出
+ tag.dataset.livePhase='reveal';
+ const total=BR.length;window.LIVE_REVEAL={n:0};
+ say(GT('比對完成，正在畫出關係'),false);render();buildParticles();
+ let i=0;const finish=()=>{window.LIVE_REVEAL=null;render();buildParticles();
+     say(total?GT('完成')+'：'+total+' '+GT('條關係'):GT('完成：這次沒有找到互補關係'),false);tag.dataset.livePhase='done';
+     setTimeout(()=>{tag.style.opacity='0';setTimeout(()=>tag.remove(),700)},2200)};
+ const step=()=>{if(i>=total){finish();return}i++;LIVE_REVEAL.n=i;render();buildParticles();setTimeout(step,Math.max(220,1600/Math.max(1,total)))};
+ setTimeout(step,ENT_MS+300);
+})();
 </script>
 
 <script>

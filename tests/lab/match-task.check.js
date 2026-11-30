@@ -118,7 +118,7 @@ const result = {
 
     // 5. 真實資料套原畫法
     const frameEl = panel.locator('iframe[data-match-galaxy]');
-    assert.match(await frameEl.getAttribute('src'), /liveMatch=1.*ps=live-a,live-b,live-c,live-d$/);
+    assert.match(await frameEl.getAttribute('src'), /liveMatch=1.*ps=live-a,live-b,live-c,live-d(&reveal=1)?$/);
     const G = () => page.frames().filter(f => f.url().includes('tangle-match.html?liveMatch=1')).pop();
     await (async () => { for (let i = 0; i < 50 && !G(); i++) await page.waitForTimeout(100); })();
     await G().waitForFunction(() => typeof P !== 'undefined' && document.querySelectorAll('[data-kv-key]').length > 0);
@@ -134,6 +134,8 @@ const result = {
     ok(true, 'B1–B8 satellites per planet follow the real need/offer roles');
     const needs = sats.filter(s => ['need', 'both'].includes(s.role));
     ok(needs.length > 0 && needs.every(s => s.shadow) && sats.filter(s => s.role === 'offer').every(s => !s.shadow), 'crescent shadow marks every need (and only needs)');
+    // 剛完成會播一次「連線依序畫出」的過場（yillkid 2026-11-30）；等它畫完再檢查路線
+    await G().waitForFunction(() => !window.LIVE_REVEAL, null, {timeout: 15000});
     ok(await G().evaluate(() => TRACKS.some(t => !t.peer && P.find(p => p.id === t.from).pid === 'live-b' && P.find(p => p.id === t.to).pid === 'live-a' && t.tag === 'B2')),
       'complementary flow route B offers B2 → A needs B2');
     await G().waitForFunction(() => typeof PT !== 'undefined' && PT.length > 0, null, {timeout: 8000});
