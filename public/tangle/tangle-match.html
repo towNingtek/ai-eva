@@ -1128,7 +1128,7 @@ computeVis();bigBang();initCanvas();syncMode();render();buildParticles();buildSp
  const parts=[[sum.complement,'互補'],[sum.third,'共同尋找第三方'],[sum.peer,'可聯合或交流']].filter(x=>x[0]>0).map(x=>GT(x[1])+' '+x[0]);
  // 3–4 案時「共同尋找第三方」「可聯合或交流」只畫在聚焦的那一案周圍（yillkid 2026-11-15）→ 教使用者點 A
  const needFocus=P.length>2&&(sum.third+sum.peer)>0;
- const summary=(parts.length?GT('完成')+'：'+parts.join('、'):GT('完成：A 與這些對象之間沒有找到關係'))+(needFocus?GT('。點 A 看交流與第三方的線'):'');
+ const summary=(parts.length?GT('完成')+'：'+parts.join('、'):GT('完成：A 與這些對象之間沒有找到關係'))+(needFocus?GT('。點 A 看交流與第三方的線'):'')+GT('；有疑問可以在右邊問 Eva');
  let i=0;const finish=()=>{window.LIVE_REVEAL=null;render();buildParticles();
      say(summary,false);tag.dataset.livePhase='done';tag.dataset.summary=JSON.stringify(sum);
      // 數字要讓人看清楚：停到使用者點星圖或 8 秒後才淡出
