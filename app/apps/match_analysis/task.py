@@ -390,18 +390,40 @@ def _can_be_a(task: dict, a) -> bool:
     return not initiable or a in initiable
 
 
+def _phil_fp(text: str) -> str:
+    """計畫理念指紋：存在準備度結果裡，下次選同一個 A 時比對，理念被改過（CMS 編輯、清空、撤回）就重判。"""
+    return hashlib.sha256((text or "").encode("utf-8")).hexdigest()[:16]
+
+
+async def _current_fp(runtime, a: str) -> str | None:
+    try:
+        info = await handler.fetch_info(runtime, a)
+    except Exception:  # noqa: BLE001
+        return None
+    return _phil_fp(info.get("philosophy_text") or "") if info else None
+
+
 async def check_readiness(path: Path, task: dict, runtime, a, llm: Any = None) -> None:
-    """選好 A → 先回「檢查中」，背景用既有能力判斷（handler.judge_project）算四項準備度後推送。"""
+    """選好 A → 先回「檢查中」，背景用既有能力判斷（handler.judge_project）算四項準備度後推送。
+
+    同一個對話接回時會沿用之前的結果；但若 A 的計畫理念之後被改過（指紋不同），就重判，
+    不再顯示依舊內容算出的狀態（yillkid 2026-11-30：清空理念後重新整理仍顯示兩項「足夠」）。"""
     if not _can_be_a(task, a):
         return
-    cached = _READY_CACHE.get((task["task_id"], a))
-    if cached is not None:
-        task["readiness"] = copy.deepcopy(cached)
-        _save(path, task)
-        await _publish(task)
-        return
-    if (task.get("readiness") or {}).get("a") == a:
-        await _publish(task)   # 已在檢查／已有結果
+    prev = _READY_CACHE.get((task["task_id"], a))
+    cur = task.get("readiness") or {}
+    if prev is None and cur.get("a") == a and cur.get("state") == "ready":
+        prev = cur
+    if prev is not None:
+        fp = await _current_fp(runtime, a)
+        if fp is not None and prev.get("fp") == fp:
+            task["readiness"] = copy.deepcopy(prev)
+            _save(path, task)
+            await _publish(task)
+            return
+        _READY_CACHE.pop((task["task_id"], a), None)   # 舊結果（理念已改，或舊版沒有指紋）→ 重判
+    elif cur.get("a") == a and cur.get("state") == "checking":
+        await _publish(task)   # 正在檢查
         return
     task["readiness"] = {"a": a, "state": "checking"}
     _save(path, task)
@@ -418,6 +440,7 @@ async def _readiness_worker(path: Path, task_id: str, runtime, a: str, llm: Any,
             judged = await asyncio.to_thread(handler.judge_project, info,
                                              llm if llm is not None else handler._default_llm())
             result = ready.build(judged, info.get("philosophy_text") or "", a=a, lang=lang)
+            result["fp"] = _phil_fp(info.get("philosophy_text") or "")
             _READY_CACHE[(task_id, a)] = result
     except Exception:  # noqa: BLE001 —— 準備度失敗不影響媒合
         logger.exception("match task: 準備度判斷失敗 %s", a)
@@ -476,6 +499,7 @@ async def _recheck_inner(path: Path, task_id: str, runtime, a: str, llm: Any) ->
         judged = await asyncio.to_thread(handler.judge_project, info,
                                          llm if llm is not None else handler._default_llm())
         fresh = ready.build(judged, info.get("philosophy_text") or "", a=a, lang=_lang())
+        fresh["fp"] = _phil_fp(info.get("philosophy_text") or "")
     except Exception:  # noqa: BLE001 —— 重判失敗就維持原本的四項
         logger.exception("match task: 寫回後重判準備度失敗 %s", a)
         return

@@ -504,3 +504,66 @@ def test_rechecking_flag_cleared_even_when_judge_fails(tenv, monkeypatch):
     assert {i["key"]: i["state"] for i in r["items"]}["scale"] == "missing"  # 維持原本的四項
     pushed = [p["matchTask"]["readiness"].get("rechecking") for p in tenv.pushes if p["matchTask"].get("readiness")]
     assert True in pushed and pushed[-1] is False
+
+
+# ── (i) 接回同一個對話：計畫理念改過就重判，沒改就沿用（yillkid 2026-11-30） ──────────
+
+def _wait_ready(path):
+    async def go():
+        for _ in range(100):
+            r = (task._load(path) or {}).get("readiness") or {}
+            if r.get("state") == "ready" and not task._BACKGROUND:
+                return r
+            await asyncio.sleep(0.01)
+        return r
+    return go
+
+
+def test_resumed_readiness_rechecks_when_philosophy_changed(tenv, monkeypatch):
+    calls = []
+    monkeypatch.setattr(task.handler, "judge_project", lambda info, llm: calls.append(info["philosophy_text"]) or {"capabilities": {}})
+    monkeypatch.setattr(task.handler, "_default_llm", lambda: None)
+    cms = PhilCMS("我們需要專業人才，預計長期經營。")
+    t = _ready_task(tenv, None)
+    t["readiness"] = None
+    task._save(tenv.path, t)
+    task._READY_CACHE.clear()
+
+    async def first():
+        await task.check_readiness(tenv.path, task._load(tenv.path), cms, "a1")
+        return await _wait_ready(tenv.path)()
+    r1 = asyncio.run(first())
+    assert {i["key"]: i["state"] for i in r1["items"]}["scale"] == "ok" and r1.get("fp")
+    assert len(calls) == 1
+
+    # 同一對話、理念沒改 → 沿用，不再呼叫判斷
+    task._READY_CACHE.clear()          # 模擬服務重啟（只剩對話裡存的結果）
+    async def again():
+        await task.check_readiness(tenv.path, task._load(tenv.path), cms, "a1")
+        return await _wait_ready(tenv.path)()
+    asyncio.run(again())
+    assert len(calls) == 1
+
+    # 理念被清空（CMS 端改了）→ 接回時重判，不顯示舊的「足夠」
+    cms.phil = ""
+    task._READY_CACHE.clear()
+    r3 = asyncio.run(again())
+    assert len(calls) == 2
+    assert {i["key"]: i["state"] for i in r3["items"]} == {"offer": "missing", "need": "missing", "scale": "missing", "collab": "missing"}
+
+
+def test_resumed_readiness_without_fingerprint_is_rechecked(tenv, monkeypatch):
+    """舊版存下的結果沒有指紋 → 一律重判一次。"""
+    calls = []
+    monkeypatch.setattr(task.handler, "judge_project", lambda info, llm: calls.append(1) or {"capabilities": {}})
+    monkeypatch.setattr(task.handler, "_default_llm", lambda: None)
+    cms = PhilCMS("")
+    _ready_task(tenv, {"a": "a1", "state": "ready", "complete": False,
+                       "items": [{"key": "need", "state": "ok"}, {"key": "scale", "state": "ok"}], "questions": []})
+    task._READY_CACHE.clear()
+
+    async def go():
+        await task.check_readiness(tenv.path, task._load(tenv.path), cms, "a1")
+        return await _wait_ready(tenv.path)()
+    r = asyncio.run(go())
+    assert calls == [1] and {i["key"]: i["state"] for i in r["items"]}["need"] == "missing"
