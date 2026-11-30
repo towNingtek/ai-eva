@@ -648,6 +648,13 @@
     else target.addEventListener('load', locate, {once: true});
   }
 
+  // Esc：鍵盤焦點在工作區（例如剛按了「在星圖中定位」）時，轉給星圖離開聚焦（yillkid 2026-11-30）
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !frame?.contentWindow) return;
+    if (e.target?.closest?.('input, textarea, select')) return;
+    frame.contentWindow.postMessage({type: 'mf-escape'}, location.origin);
+  });
+
   function postStatus() {
     const res = snapshot?.result;
     if (!frame?.contentWindow || !res) return;
