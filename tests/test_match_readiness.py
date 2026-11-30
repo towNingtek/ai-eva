@@ -335,3 +335,46 @@ def test_all_four_languages_have_complete_text():
         built = ready.build(capability.judge("", {}), "", a="a", lang=lang)
         assert all(i["label"] == mi.msg(f"readiness.item.{i['key']}", lang) for i in built["items"])
         assert all(q["text"] == mi.msg(f"readiness.q.{q['key']}", lang) for q in built["questions"])
+
+
+# ── 四項的判定依據：標出是計畫理念原文，還是先前 AI-Eva 補問寫進去的（yillkid 2026-11-30） ──
+
+_SUP = "【補充｜來源：AI-Eva 媒合補問，u@x 於 2026-11-24 20:43 確認附加】\n"
+
+
+def _by_key(res):
+    return {i["key"]: i for i in res["items"]}
+
+
+def test_basis_marks_previous_supplements():
+    judged = {"capabilities": {"B5": {"direction": "NEED", "evidence": [{"quote": "資金或資源"}]},
+                               "B6": {"direction": "NEED", "evidence": []}}}
+    text = _SUP + "你需要什麼：資金或資源\n\n" + _SUP + "規模與時間：長期經營（一年以上）"
+    items = _by_key(ready.assess(judged, text))
+    assert items["need"]["state"] == "ok" and items["need"]["basis"] == {"quote": "你需要什麼：資金或資源", "source": "supplement"}
+    assert items["scale"]["basis"] == {"quote": "規模與時間：長期經營（一年以上）", "source": "supplement"}
+    assert "basis" not in items["offer"] and "basis" not in items["collab"]     # 還沒寫 → 沒有依據
+
+
+def test_source_line_date_is_not_scale():
+    """來源標註行裡的日期時間（2026-11-24 20:43）不算「規模與時間」。"""
+    judged = {"capabilities": {"B5": {"direction": "NEED", "evidence": [{"quote": "資金或資源"}]}}}
+    items = _by_key(ready.assess(judged, _SUP + "你需要什麼：資金或資源"))
+    assert items["scale"]["state"] == "missing" and items["collab"]["state"] == "missing"
+
+
+def test_basis_from_own_text_is_philosophy():
+    own = "以溪畔社區長者與國小學童為對象，每月辦 2 場食農課程，希望找到在地農會一起合作。"
+    judged = {"capabilities": {"B3": {"direction": "OFFER", "evidence": [{"quote": "每月辦 2 場食農課程"}]}}}
+    items = _by_key(ready.assess(judged, own + "\n\n" + _SUP + "你需要什麼：資金或資源"))
+    for k in ("offer", "scale", "collab"):
+        assert items[k]["basis"]["source"] == "philosophy", k
+        assert len(items[k]["basis"]["quote"]) <= ready.BASIS_MAX + 2
+    assert "每月辦 2 場" in items["offer"]["basis"]["quote"]
+
+
+def test_labels_keep_basis():
+    judged = {"capabilities": {"B3": {"direction": "OFFER", "evidence": [{"quote": "每月辦 2 場"}]}}}
+    out = ready.build(judged, "每月辦 2 場", a="a", lang="en")
+    offer = next(i for i in out["items"] if i["key"] == "offer")
+    assert offer["basis"]["source"] == "philosophy" and offer["label"]

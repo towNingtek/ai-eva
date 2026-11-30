@@ -193,6 +193,21 @@ const FULL = {a: 'full-a', state: 'ready', complete: true, texts, questions: [],
     ok(await box.locator('[data-match-ready-page], [data-match-ready-saved-list]').count() === 0, 'no list or link when nothing was saved; non-https links are ignored');
     ok((await box.locator('[data-match-ready-saved="error"]').textContent()).includes('沒補進去'), 'server error → says it was not added');
 
+    // 4b. 四項的依據：先前補問寫進去的要標「來自先前的補問」；自己寫的不標；還沒寫的沒有依據
+    await push({...sel({readiness: {...LOW, items: [
+      {...item('offer', 'ok'), basis: {quote: '每月辦 2 場食農課程', source: 'philosophy'}},
+      {...item('need', 'ok'), basis: {quote: '你需要什麼：資金或資源', source: 'supplement'}},
+      item('scale', 'missing'), item('collab', 'missing')]}}), task_id: 'task-r4'});
+    await panel.locator('[data-match-a]').selectOption('low-a');
+    await box.locator('[data-match-ready-basis]').first().waitFor();
+    const needLi = box.locator('[data-match-ready="need"]');
+    ok(await needLi.locator('[data-match-ready-from-supplement]').count() === 1, 'supplement-based item is tagged 來自先前的補問');
+    ok((await needLi.textContent()).includes('依據：「你需要什麼：資金或資源」'), 'shows the quoted basis');
+    const offerLi = box.locator('[data-match-ready="offer"]');
+    ok(await offerLi.locator('[data-match-ready-from-supplement]').count() === 0 && (await offerLi.textContent()).includes('每月辦 2 場'),
+      'own-text item shows its basis without the supplement tag');
+    ok(await box.locator('[data-match-ready="scale"] [data-match-ready-basis]').count() === 0, 'missing item has no basis');
+
     // 5. 資料完整的 A：只一行「可以開始」
     await push({...sel({readiness: FULL}), task_id: 'task-r3'});
     await panel.locator('[data-match-a]').selectOption('full-a');
