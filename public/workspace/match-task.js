@@ -308,6 +308,7 @@
   localizeDesk();
 
   let snapshot = null, pending = null, controlsKey = null, frame = null, frameKey = null, shown = [], query = '';
+  let revealTask = null, revealUsed = null;
   let polling = null, closed = false;
   // #232：沒有「更新進度」鈕；超過 STALE_MS 沒收到新進度才出現一行小字讓使用者手動重新整理。
   const STALE_MS = 30000;
@@ -676,12 +677,17 @@
   }
 
   const loadedGalaxyFrames = new WeakSet();
+  function syncShown(s) {
+    const res = galaxyData(s);
+    const targets = res ? (res.projects || []).slice(1).map(p => p.pid) : [];
+    if (res?.preview) shown = targets.slice(0, 3);
+    else if (res && !shown.length) shown = targets.slice(0, 3);
+  }
+
   function renderGalaxy(s) {
     const res = galaxyData(s);
     const live = !!res?.preview;
-    const targets = res ? (res.projects || []).slice(1).map(p => p.pid) : [];
-    if (live) shown = targets.slice(0, 3);
-    else if (res && !shown.length) shown = targets.slice(0, 3);
+    syncShown(s);
     const ps = res ? [res.a, ...shown] : [];
     const lit = live ? res.projects.filter(p => p.judged).map(p => p.pid).join(',') : 'done';
     const key = res ? `${s.task_id}:${ps.join(',')}:${lit}:${lang}` : null;
@@ -714,8 +720,10 @@
       frame = next;
       next.addEventListener('load', () => { if (frame === next) { postStatus(); localizeGalaxy(); } });
     }
+    const reveal = !live && s.task_id === revealTask && revealUsed !== s.task_id;
+    if (reveal) revealUsed = s.task_id;   // 只播一次（之後切換星圖對象不再重播）
     next.src = '/public/tangle/tangle-match.html?liveMatch=1&v=live-match&t=' + encodeURIComponent(s.task_id)
-      + '&lang=' + encodeURIComponent(lang) + '&ps=' + ps.map(encodeURIComponent).join(',');
+      + '&lang=' + encodeURIComponent(lang) + '&ps=' + ps.map(encodeURIComponent).join(',') + (reveal ? '&reveal=1' : '');
     stage.append(next);
   }
 
@@ -798,6 +806,7 @@
       }
     }
     renderSteps(s);
+    syncShown(s);   // 先決定哪些對象在星圖上，比較表的按鈕才會顯示正確的字
     renderCompare(phase === 'done' ? s.result : null);
     renderGalaxy(s);
     revealCards();
@@ -817,6 +826,9 @@
     if (snapshot?.task_id !== next.task_id || (next.status === 'done' && snapshot?.status !== 'done')) {
       shown = []; frameKey = undefined;
     }
+    // 過場：這個任務剛從判斷中變成完成 → 星圖播一次「連線依序畫出」（接回舊結果不播）
+    revealTask = (next.status === 'done' && snapshot?.task_id === next.task_id && snapshot?.status === 'running') ? next.task_id
+      : (next.task_id === revealTask ? revealTask : null);
     if (snapshot?.task_id !== next.task_id) query = '';
     snapshot = next;
     render();

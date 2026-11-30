@@ -18,7 +18,7 @@
  var keys=G.keys&&typeof G.keys==='object'?G.keys:KV_MATCH.keys,projects={};
  G.projects.forEach(function(p){var m={};Object.keys(keys).forEach(function(k){var v=(p.match||{})[k]||{};
    m[k]={role:ROLES[v.role]?v.role:'none',evidence:Array.isArray(v.evidence)?v.evidence.slice(0,6):[]}});
-  projects[String(p.pid)]={name:String(p.name||p.pid),match:m}});
+  projects[String(p.pid)]={name:String(p.name||p.pid),match:m,judged:!G.preview||!!p.judged}});
  KV_MATCH.demo=false;
  KV_MATCH.note=G.note||'本次媒合判斷結果（需要／能提供依計畫原文判斷；不是媒合建議）。';
  KV_MATCH.keys=keys;
@@ -27,8 +27,15 @@
  YL.liveMatch=G;
  YL.matchP=function(){var sim={topic:.5,exec:.5,stage:.5,xborder:0};
   var pick=function(pid,role){var m=projects[pid].match;return Object.keys(m).filter(function(k){return m[k].role===role||m[k].role==='both'}).map(function(k){return[k,.8,1]})};
-  return shown.map(function(pid,i){return{id:i+1,pid:pid,name:projects[pid].name,n:pick(pid,'need'),o:pick(pid,'offer'),sim:sim}})};
+  return shown.map(function(pid,i){return{id:i+1,pid:pid,name:projects[pid].name,n:pick(pid,'need'),o:pick(pid,'offer'),sim:sim,judging:!projects[pid].judged}})};
  YL.matchP.base=base;
  // 狀態以伺服器這次的判斷為準：工作區在 iframe load 後送 'mf-status'（頁面原有的接收器只收 parent 來的）。
  document.documentElement.dataset.liveMatch=shown.join(',');
+ // 過場（yillkid 2026-11-30，方案 C）：判斷中／比對中／完成時連線依序畫出。
+ //   phase＝judging（還有行星沒判完）｜comparing（都判完、③④進行中）｜done
+ //   reveal＝1：剛完成（工作區從判斷中切到完成），連線一條條畫出來；接回舊結果不播。
+ var judgingN=shown.filter(function(id){return!projects[id].judged}).length;
+ YL.livePhase=G.preview?(judgingN?'judging':'comparing'):'done';
+ YL.liveReveal=!G.preview&&q.get('reveal')==='1';
+ document.documentElement.dataset.livePhase=YL.livePhase;
 })();
