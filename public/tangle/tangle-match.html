@@ -1111,7 +1111,8 @@ computeVis();bigBang();initCanvas();syncMode();render();buildParticles();buildSp
  let dn=0;const dt=setInterval(()=>{dn=(dn+1)%4;dots.textContent='.'.repeat(dn)},400);
  (stage||document.body).appendChild(tag);
  if(YL.livePhase==='judging'){const n=P.filter(p=>p.judging).length;say(GT('正在判斷各案的需要與能提供')+'（'+(P.length-n)+'／'+P.length+'）',true);tag.dataset.livePhase='judging';return}
- if(YL.livePhase==='comparing'){say(GT('都判斷完了，正在比對互補'),true);tag.dataset.livePhase='comparing';return}
+ if(YL.livePhase==='comparing'){say(GT('都判斷完了，正在比對互補'),true);tag.dataset.livePhase='comparing';
+   window.LIVE_REVEAL={n:0};render();buildParticles();return}   // 比對中先不畫互補連線，完成時才一條條畫出
  clearInterval(dt);
  if(!YL.liveReveal||ENT_RM){tag.remove();return}
  // 完成：連線一條條畫出，最後顯示「完成」再淡出
