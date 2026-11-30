@@ -319,7 +319,27 @@ async def open_task(path: Path, runtime, preselect_a: str | None = None) -> dict
     elif preselect_a and task.get("status") == "select" and _preselect(task, preselect_a):
         _save(path, task)
     await _publish(task, opening=True)
+    # 接回選案中的任務：面板會直接顯示存著的準備度、不再來問伺服器 → 這裡主動比對計畫理念指紋，
+    # 理念改過就重判（yillkid 2026-11-30：清空理念後重新整理同一對話仍顯示兩項「足夠」）。
+    r = task.get("readiness") or {}
+    if task.get("status") == "select" and r.get("state") == "ready" and r.get("a"):
+        _keep(asyncio.create_task(_verify_readiness(path, task["task_id"], runtime, r["a"])))
     return task
+
+
+async def _verify_readiness(path: Path, task_id: str, runtime, a: str) -> None:
+    fp = await _current_fp(runtime, a)
+    cur = _load(path)
+    r = (cur or {}).get("readiness") or {}
+    if fp is None or not cur or cur.get("task_id") != task_id or r.get("a") != a or r.get("state") != "ready":
+        return
+    if r.get("fp") == fp:
+        return
+    _READY_CACHE.pop((task_id, a), None)
+    cur["readiness"] = {"a": a, "state": "checking"}
+    _save(path, cur)
+    await _publish(cur)
+    await _readiness_worker(path, task_id, runtime, a, None, _lang())
 
 
 async def handle_event(path: Path, runtime, data: Mapping, llm: Any = None,
