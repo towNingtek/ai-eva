@@ -567,3 +567,32 @@ def test_resumed_readiness_without_fingerprint_is_rechecked(tenv, monkeypatch):
         return await _wait_ready(tenv.path)()
     r = asyncio.run(go())
     assert calls == [1] and {i["key"]: i["state"] for i in r["items"]}["need"] == "missing"
+
+
+def test_open_task_rechecks_stale_readiness_on_resume(tenv, monkeypatch):
+    """重新整理同一個對話：面板不會再問 readiness，伺服器接回時要自己發現理念改了並重判。"""
+    calls = []
+    monkeypatch.setattr(task.handler, "judge_project", lambda info, llm: calls.append(1) or {"capabilities": {}})
+    monkeypatch.setattr(task.handler, "_default_llm", lambda: None)
+    cms = PhilCMS("我們預計長期經營。")
+    old = {"a": "a1", "state": "ready", "complete": False, "fp": task._phil_fp(""),
+           "items": [{"key": "scale", "state": "missing"}], "questions": []}
+    _ready_task(tenv, old)
+    task._READY_CACHE.clear()
+
+    async def go():
+        await task.open_task(tenv.path, cms)
+        return await _wait_ready(tenv.path)()
+    r = asyncio.run(go())
+    assert calls == [1] and r["fp"] == task._phil_fp("我們預計長期經營。")
+    assert {i["key"]: i["state"] for i in r["items"]}["scale"] == "ok"
+
+    # 理念沒變 → 接回不再重判
+    async def again():
+        await task.open_task(tenv.path, cms)
+        for _ in range(50):
+            if not task._BACKGROUND:
+                break
+            await asyncio.sleep(0.01)
+    asyncio.run(again())
+    assert calls == [1]
