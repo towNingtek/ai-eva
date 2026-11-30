@@ -54,7 +54,8 @@ T3 = proj("none", "Hall Club", "社區活動中心可以出借。缺研究人員
 ALL = [A, T1, T2, T3]
 
 # 修改前（#227 之前）zh 快照的 sha256：建議卡、render、render_reply、disclaimer、_status_text。
-ZH_GOLDEN = "aaa34751834c7c8459cf5c76248ec99094e3dfde72e55859e1f505fd91a8050d"
+# 2026-11-30 更新：唯一差別是沒有互補的第 3 名卡，互補性由「不足」改寫出「可聯合或交流」（yillkid：整張卡都是不足）。
+ZH_GOLDEN = "a7a14e112c864bea77a293f6e5b6462647420f7d92ab5152f04a21940a83b28c"
 
 LLM_REPLY = {
     "zh": {"互補性": "對方在 B7 上能補足。", "互惠價值": "", "建議合作": "先辦市集。",

@@ -46,8 +46,8 @@ ERROR = "error"
 
 Ask = Callable[[str], Union[Awaitable[Any], Any]]
 
-_NO = re.compile(r"不要|不用|不必|不需要|不想|不好|不行|不同意|先不|別|算了|拒絕|免了|\bno\b|\bnope\b|\bn\b", re.I)
-_YES = re.compile(r"^(要|好|可以|同意|是|對|確定|沒問題|請?寫回|寫吧|ok|okay|yes|y$|sure)", re.I)
+_NO = re.compile(r"不要|不用|不必|不需要|不想|不好|不行|不同意|先不|別|算了|拒絕|免了|\bno\b|\bnope\b|\bn\b|いいえ|しない|いらない|아니요|아니오|아뇨|싫어", re.I)
+_YES = re.compile(r"^(要|好|可以|同意|是|對|確定|沒問題|請?寫回|寫吧|ok|okay|yes|y$|sure|はい|お願いします|네|예|좋아요)", re.I)
 
 
 def source_note(today: Optional[_dt.date] = None) -> str:

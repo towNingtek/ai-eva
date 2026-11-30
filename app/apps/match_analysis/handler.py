@@ -470,6 +470,9 @@ async def handle(payload: str, msg) -> None:
         from . import task as match_task
         if await match_task.on_text(text):
             return
+        # 媒合完成後的追問（例如「哪一案最值得先聯絡？」）→ Eva 依這次結果回答，不掉進舊的選案流程
+        if await match_task.on_followup(text):
+            return
         loop = _clarify_loop()
         if loop is not None and await loop.on_message(text):
             return
@@ -570,3 +573,17 @@ def _make_clarify_cb(name: str):
 
 for _name in CLARIFY_ACTIONS:
     cl.action_callback(_name)(_make_clarify_cb(_name))
+
+
+@cl.action_callback("ma_followup")
+async def followup_clicked(action):
+    """完成摘要下的常見問題按鈕：顯示成使用者的提問，再由 Eva 依這次結果回答。"""
+    from . import task as match_task
+    q = str((action.payload or {}).get("q") or "").strip()
+    if not q:
+        return
+    try:
+        await cl.Message(content=q, author="user", type="user_message").send()
+    except Exception:  # noqa: BLE001
+        logger.debug("match task: 常見問題提問訊息送出失敗", exc_info=True)
+    await match_task.on_followup(q)

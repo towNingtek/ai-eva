@@ -157,6 +157,16 @@ let browser;
   ok(labels.filter(t => t === '在星圖中定位').length === 3 && labels.filter(t => t === '放進星圖').length === 1,
     `compare buttons match the galaxy right after finishing (${labels})`);
 
+  // 4b. 問 Eva：送 ask_pair、按鈕旁提示答案在右邊、表格裡不再塞說明灰字
+  await page.evaluate(() => { window.events = []; window.addEventListener('message', e => { if (e.data?.tangle) events.push(e.data.tangle); }); });
+  const ask = panel.locator('[data-match-explain]').first();
+  ok((await ask.textContent()) === '問 Eva', 'button is named 問 Eva');
+  await ask.click();
+  await page.waitForFunction(() => events.some(e => e.action === 'ask_pair' && e.pb));
+  ok(true, '問 Eva sends ask_pair for that pair');
+  ok((await panel.locator('[data-match-ask-sent]').first().textContent()).includes('Eva 在右邊回答'), 'hint says Eva answers on the right');
+  ok(await panel.locator('[data-match-explanation]').count() === 0, 'no explanation text stuffed into the table');
+
   // 5. 接回已完成的任務（重新整理＝新頁面，第一個快照就是 done）→ 不重播
   const p2 = await browser.newPage({viewport: {width: 1440, height: 1000}});
   await p2.goto(origin);

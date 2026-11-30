@@ -389,14 +389,30 @@ def _to_confirm(b: Mapping, no: Mapping, a: Mapping, t: Mapping, names: Mapping,
     return (mi.msg("clause_sep", lang).join(items) + mi.msg("end", lang)) if items else mi.msg("insufficient", lang)
 
 
+def _other_relations(b: Mapping, a_name: str, t_name: str, names: Mapping, lang: str = DEFAULT_LANG) -> str:
+    """沒有互補時的關係：兩邊都能提供（可聯合或交流）、兩邊都需要（共同尋找第三方）。"""
+    peer = [names.get(k, mi.msg("capability", lang)) for k in b.get("peer") or []]
+    third = [names.get(k, mi.msg("capability", lang)) for k in b.get("third_party") or []]
+    parts = []
+    if peer:
+        parts.append(mi.msg("rel.peer", lang, a=a_name, t=t_name, caps=mi.join(peer, lang)))
+    if third:
+        parts.append(mi.msg("rel.third", lang, a=a_name, t=t_name, caps=mi.join(third, lang)))
+    return (mi.msg("clause_sep", lang).join(parts) + mi.msg("end", lang)) if parts else ""
+
+
 def _fallback_fields(result_entry: Mapping, a: Mapping, t: Mapping, names: Mapping,
                      lang: str = DEFAULT_LANG) -> dict:
     a_name = a.get("name") or mi.msg("a_default", lang)
     t_name = t.get("name") or mi.msg("t_default", lang)
     dims = result_entry["dimensions"]
     no, b = dims[eng.DIM_NEED_OFFER], dims[eng.DIM_B1_B8]
+    comp = _complement(no, a_name, t_name, names, lang)
+    if _is_insufficient(comp, lang):
+        # 2026-11-30：沒有互補不代表沒關係——可聯合或交流／共同尋找第三方也寫進來（之前整張卡都是「不足」）
+        comp = _other_relations(b, a_name, t_name, names, lang) or comp
     return {
-        F_COMPLEMENT: _complement(no, a_name, t_name, names, lang),
+        F_COMPLEMENT: comp,
         F_RECIPROCITY: _reciprocity(no, a_name, t_name, names, lang),
         F_COLLAB: mi.msg("insufficient", lang),
         F_CONFIRM: _to_confirm(b, no, a, t, names, lang),
@@ -404,16 +420,36 @@ def _fallback_fields(result_entry: Mapping, a: Mapping, t: Mapping, names: Mappi
     }
 
 
+def _other_relation_basis(result_entry: Mapping, a: Mapping, t: Mapping, names: Mapping) -> list[dict]:
+    """可聯合或交流、共同尋找第三方的類別＋雙方原文（給 LLM 當依據）。互補已在「推薦依據」裡。"""
+    b = result_entry["dimensions"][eng.DIM_B1_B8]
+    cats = b.get("categories") or {}
+    a_name, t_name = a.get("name") or "發起計畫", t.get("name") or "對象計畫"
+    out = []
+    for kind, keys, label in (("可聯合或交流", b.get("peer") or [], "兩邊都能提供"),
+                              ("共同尋找第三方", b.get("third_party") or [], "兩邊都需要")):
+        for k in keys:
+            c = cats.get(k) or {}
+            out.append({"關係": kind, "說明": label, "類別": names.get(k, k),
+                        "雙方原文": {a_name: list(c.get("a_evidence") or [])[:3],
+                                 t_name: list(c.get("target_evidence") or [])[:3]}})
+    return out
+
+
 def _context(result_entry: Mapping, a: Mapping, t: Mapping, fields: Mapping, why: Mapping,
-             not_evaluated: Mapping) -> dict:
+             not_evaluated: Mapping, names: Mapping | None = None) -> dict:
     """給 LLM 的內容：已白話化、不含代號。"""
-    return {
+    ctx = {
         "發起計畫": a.get("name") or "", "對象計畫": t.get("name") or "",
         "互補判斷": result_entry["dimensions"][eng.DIM_NEED_OFFER]["verdict"],
         "推薦依據": why,
         "程式整理": dict(fields),
         "未評估面向": [v.get("name", k) for k, v in not_evaluated.items()],
     }
+    other = _other_relation_basis(result_entry, a, t, names or {})
+    if other:
+        ctx["其他關係"] = other
+    return ctx
 
 
 # ── 主流程 ───────────────────────────────────────────────────────────
@@ -485,7 +521,7 @@ def build_cards(
         used_llm = rank_entry["rank"] <= n_llm
         if used_llm:
             reply = parse_reply(_call(llm, build_messages(
-                _context(res, a, t, fields, why, not_evaluated), prompt=prompt, lang=lang)))
+                _context(res, a, t, fields, why, not_evaluated, names), prompt=prompt, lang=lang)))
             proj_names = {n: alias for n, alias in ((t["name"], mi.msg("t_default", lang)),
                                                     (a.get("name") or "", mi.msg("a_default", lang))) if n}
             for f in LLM_FIELDS:

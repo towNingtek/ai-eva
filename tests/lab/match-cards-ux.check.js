@@ -4,7 +4,7 @@
 // (a) 卡片內所有可見文字（逐元素，含按鈕、CSS 畫出的鈕字）前景／背景對比 ≥ 4.5:1（收起、展開兩種狀態都量）
 // (b) 有內容的卡：捲到卡片頂端時，第一屏看得到結論句（≤ 60 字）與按鈕列（在結論下方、其他欄位上方）；
 //     規則原文預設看不到，展開「看依據」後看得到規則名稱、原文引用與底部「規則說明」
-// (c) 全「不足」的卡只有一句說明＋「請對方補資料」（送 card_action op=supplement），畫面上「不足」0 個
+// (c) 全「不足」的卡只有一句說明＋「補充我方資料」（送 card_action op=supplement），畫面上「不足」0 個
 // (d)「寄站內邀請」是唯一的實心主要按鈕
 // 自己伺服 repo；Playwright 由 NODE_PATH 提供（找不到時退回 /tmp/pw/node_modules）。最後一行 PASS。
 const assert = require('node:assert/strict');
@@ -210,7 +210,7 @@ const HELPERS = () => {
     };
     const rowsCollapsed = await measure('collapsed');
     ok(rowsCollapsed.some(r => r.tag === 'button' && r.text.includes('寄站內邀請'))
-      && rowsCollapsed.some(r => r.tag === 'button' && r.text.includes('請對方補資料')), '(a) buttons are part of the contrast check');
+      && rowsCollapsed.some(r => r.tag === 'button' && r.text.includes('補充我方資料')), '(a) buttons are part of the contrast check');
 
     // (b) 有內容的卡：第一屏
     await cardB.evaluate(el => el.scrollIntoView({block: 'start'}));
@@ -274,16 +274,16 @@ const HELPERS = () => {
       lines: card.innerText.split('\n').map(s => s.trim()).filter(Boolean),
       buttons: [...card.querySelectorAll('button')].map(b => b.textContent.trim()),
     }));
-    ok(JSON.stringify(thinView.lines) === JSON.stringify(['2. 青年團隊', '這一案的計畫理念資訊太少，還無法判斷能怎麼合作', '請對方補資料'])
-      && JSON.stringify(thinView.buttons) === JSON.stringify(['請對方補資料']),
-      `(c) thin card shows only one sentence + 請對方補資料: ${JSON.stringify(thinView.lines)}`);
+    ok(JSON.stringify(thinView.lines) === JSON.stringify(['2. 青年團隊', '這一案的計畫理念資訊太少，還無法判斷能怎麼合作', '補充我方資料'])
+      && JSON.stringify(thinView.buttons) === JSON.stringify(['補充我方資料']),
+      `(c) thin card shows only one sentence + 補充我方資料: ${JSON.stringify(thinView.lines)}`);
     const screen = await panel.locator('[data-match-cards]').evaluate(el => el.innerText);
     ok(!screen.includes('不足'), '(c) no 「不足」 on screen');
-    await cardC.getByRole('button', {name: '請對方補資料'}).click();
+    await cardC.getByRole('button', {name: '補充我方資料'}).click();
     await page.waitForFunction(() => events.some(e => e.action === 'card_action'));
     assert.deepEqual(await page.evaluate(() => events.filter(e => e.action === 'card_action')),
       [{kind: 'match_task', action: 'card_action', task_id: 'task-ux', op: 'supplement', target: 'c'}]);
-    ok(true, '(c) 請對方補資料 sends the existing card_action {op:supplement}');
+    ok(true, '(c) 補充我方資料 sends the existing card_action {op:supplement}');
 
     // (d) 實心主要按鈕
     const solids = await frame.evaluate(() => [...document.querySelectorAll('[data-match-card] button')]
