@@ -266,9 +266,21 @@
   // 程式組的「為何推薦」會帶規則原文（app/matching/i18n.py why.rule）。
   const RULE_TEXT = /規則原文|rule text|ルールの原文|규칙 원문/i;
   const RULE_NAME = /(?:規則|ルール|규칙 ?|rule )[「"]([^」"]+)[」"]/gi;
-  const firstSentence = t => {
-    const m = String(t).trim().match(/^[\s\S]*?(?:[。！？!?；;]|\.(?=\s|$))/);
-    return (m ? m[0] : String(t)).trim();
+  // 第一句：句尾標點若落在專案名稱裡（例如「【複本】桃園。思凡自然農園」的「。」）不算句尾（2026-11-30 實測截成「…【複本】桃園。」）
+  const firstSentence = (t, names = []) => {
+    const text = String(t).trim();
+    const spans = [];
+    for (const n of names) {
+      const name = clean(n).replace(MK_ANY, '');
+      if (!name) continue;
+      for (let i = text.indexOf(name); i >= 0; i = text.indexOf(name, i + 1)) spans.push([i, i + name.length]);
+    }
+    const end = /[。！？!?；;]|\.(?=\s|$)/g;
+    for (let m; (m = end.exec(text));) {
+      if (spans.some(([s, e]) => m.index >= s && m.index < e)) continue;
+      return text.slice(0, m.index + m[0].length).trim();
+    }
+    return text;
   };
   // #254 截斷時不切開專案名稱：截斷點落在已知名稱（卡片 card.name、任務裡各案的名稱）中間時，
   //   改在該名稱之前截斷；名稱在句首放不下時，保留完整名稱、在名稱之後截斷（允許超過上限）。
@@ -307,7 +319,7 @@
     const plainWhy = !isThin(why) && !RULE_TEXT.test(why) && Array.from(why.replace(MK_ANY, '')).length <= MAX_CONCLUSION;
     if (plainWhy) return {conclusion: why, whyIsConclusion: true, ruleNames: [], ruleText: ''};
     const src = CONCLUSION_FROM.map(k => f[k]).find(v => !isThin(v));
-    const conclusion = cap(clean(src != null ? firstSentence(clean(src)) : T.whyFallback), knownNames(card));
+    const conclusion = cap(clean(src != null ? firstSentence(clean(src), knownNames(card)) : T.whyFallback), knownNames(card));
     const ruleNames = isThin(why) ? [] : [...new Set([...why.replace(MK_ANY, '').matchAll(RULE_NAME)].map(m => m[1].trim()))];
     return {conclusion, whyIsConclusion: false, ruleNames, ruleText: isThin(why) ? '' : why};
   }
