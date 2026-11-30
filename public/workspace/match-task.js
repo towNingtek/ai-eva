@@ -36,7 +36,8 @@
         undo: '撤回這則', undoing: '撤回中…', undoneOk: '已撤回，計畫理念恢復成附加前的樣子。',
         undoneNotLast: '撤不回：這則後面已經有其他內容（例如之後又附加了一則，或有人改過）。請先撤回最新的一則，或到專案頁修改。',
         undoneErr: '撤回沒有成功，計畫理念沒有被改動，請稍後再試或到專案頁修改。', undoOnlyLatest: '只能從最新的一則開始撤回。',
-        rechecking: '正在依新的計畫理念重新檢查上面四項…'},
+        rechecking: '正在依新的計畫理念重新檢查上面四項…',
+        fromSupplement: '來自先前的補問', basisQuote: q => `依據：「${q}」`},
       errors: {interrupted: '媒合已中斷，請按「開始新媒合」。', listFailed: '讀取專案清單失敗，請按「開始新媒合」再試。',
         notEnough: '媒合需要 A 加上至少 2 個對象，目前可用的專案不夠。',
         noInitiable: '你在這個站還沒有可以發起媒合的專案（只有本站可管理的專案能寄出媒合邀請）。',
@@ -80,7 +81,8 @@
         undo: 'Undo this', undoing: 'Undoing…', undoneOk: 'Undone. Your project philosophy is back to how it was before.',
         undoneNotLast: 'Can\'t undo: something else now comes after this item (another item was added, or someone edited it). Undo the newest item first, or edit it on the project page.',
         undoneErr: 'Undo failed and nothing was changed. Please try again later or edit it on the project page.', undoOnlyLatest: 'Items can only be undone starting from the newest.',
-        rechecking: 'Re-checking the four items above against your updated philosophy…'},
+        rechecking: 'Re-checking the four items above against your updated philosophy…',
+        fromSupplement: 'From an earlier follow-up answer', basisQuote: q => `Based on: "${q}"`},
       errors: {interrupted: 'Matching was interrupted. Press "Start a new match".',
         listFailed: 'Could not load the project list. Press "Start a new match" to try again.',
         notEnough: 'Matching needs A plus at least 2 projects, but not enough projects are available.',
@@ -123,7 +125,8 @@
         undo: 'この追記を取り消す', undoing: '取り消し中…', undoneOk: '取り消しました。計画の理念は追記前の状態に戻りました。',
         undoneNotLast: '取り消せません：この後に別の内容があります（別の追記や編集）。最新の追記から取り消すか、プロジェクトページで修正してください。',
         undoneErr: '取り消しに失敗しました。理念は変更されていません。後でもう一度試すか、プロジェクトページで修正してください。', undoOnlyLatest: '取り消しは最新の追記から順に行えます。',
-        rechecking: '新しい理念で上の 4 項目を確認し直しています…'},
+        rechecking: '新しい理念で上の 4 項目を確認し直しています…',
+        fromSupplement: '以前の補足質問の回答', basisQuote: q => `根拠：「${q}」`},
       errors: {interrupted: 'マッチングが中断されました。「新しいマッチングを開始」を押してください。',
         listFailed: 'プロジェクト一覧を読み込めませんでした。「新しいマッチングを開始」を押してもう一度お試しください。',
         notEnough: 'マッチングには A と 2 件以上の相手が必要ですが、利用できるプロジェクトが足りません。',
@@ -165,7 +168,8 @@
         undo: '이 항목 되돌리기', undoing: '되돌리는 중…', undoneOk: '되돌렸습니다. 계획 이념이 추가 전 상태로 돌아갔습니다.',
         undoneNotLast: '되돌릴 수 없습니다: 이 항목 뒤에 다른 내용이 있습니다(다른 추가나 수정). 가장 최근 항목부터 되돌리거나 프로젝트 페이지에서 수정하세요.',
         undoneErr: '되돌리지 못했습니다. 이념은 바뀌지 않았습니다. 잠시 후 다시 시도하거나 프로젝트 페이지에서 수정하세요.', undoOnlyLatest: '가장 최근 항목부터 되돌릴 수 있습니다.',
-        rechecking: '바뀐 이념으로 위 4개 항목을 다시 확인하는 중…'},
+        rechecking: '바뀐 이념으로 위 4개 항목을 다시 확인하는 중…',
+        fromSupplement: '이전 보충 질문 답변', basisQuote: q => `근거: "${q}"`},
       errors: {interrupted: '매칭이 중단되었습니다. "새 매칭 시작"을 누르세요.',
         listFailed: '프로젝트 목록을 불러오지 못했습니다. "새 매칭 시작"을 눌러 다시 시도하세요.',
         notEnough: '매칭에는 A와 최소 2개 대상이 필요하지만 사용할 수 있는 프로젝트가 부족합니다.',
@@ -247,6 +251,9 @@
     .live-match .mt-ready ul.mt-ready-saved-list li{color:inherit}
     .live-match .mt-ready-page{color:#5fa8ff;text-decoration:underline}
     .live-match .mt-ready-undo{margin-left:6px;font-size:12px;padding:2px 8px}
+    .live-match .mt-ready li[data-match-ready]{display:flex;flex-direction:column;gap:2px}
+    .live-match .mt-ready-basis{font-size:11px;color:#9aa6b2;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+    .live-match .mt-ready-tag{background:rgba(240,181,74,.18);color:#f0b54a;border-radius:4px;padding:0 5px}
     .live-match .mt-ready input[type=text]{flex:1;min-width:160px;padding:5px 8px;border:1px solid #9aa5b1;border-radius:6px;font:inherit}
     .live-match .mt-note{color:#b4bfcc;font-size:12px}
     .live-match .mt-search{display:block;width:100%;box-sizing:border-box;margin:2px 0 6px;padding:6px 10px;border:1px solid #9aa5b1;border-radius:8px;font:inherit}
@@ -438,8 +445,16 @@
     const list = node('ul', null, {'aria-label': R.title});
     for (const it of r.items || []) {
       const label = it.label || R.items[it.key] || it.key;
-      const li = node('li', `${R.icons[it.state] || ''} ${label}：${R.state[it.state] || ''}`,
-        {'data-match-ready': it.key, 'data-state': it.state});
+      const li = node('li', null, {'data-match-ready': it.key, 'data-state': it.state});
+      li.append(node('span', `${R.icons[it.state] || ''} ${label}：${R.state[it.state] || ''}`));
+      // 判定依據：一小段原文；若來自先前 AI-Eva 補問附加的段落，明講（不然看起來像系統替使用者答了）
+      const b = it.basis;
+      if (b && typeof b.quote === 'string' && b.quote) {
+        const basis = node('span', null, {class: 'mt-ready-basis', 'data-match-ready-basis': b.source || 'philosophy'});
+        if (b.source === 'supplement') basis.append(node('span', R.fromSupplement, {class: 'mt-ready-tag', 'data-match-ready-from-supplement': ''}));
+        basis.append(node('span', R.basisQuote(b.quote)));
+        li.append(basis);
+      }
       list.append(li);
     }
     box.append(list, node('p', tx.hint, {class: 'mt-note', 'data-match-ready-msg': ''}));
