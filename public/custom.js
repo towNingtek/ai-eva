@@ -81,8 +81,10 @@ function evaLangCookie() {
 // Chainlit selects commands without sending a message. Submit panel commands
 // explicitly so each app can seed its flow.
 // （原本這段寫在 SSO splash 的函式裡面，只有 SSO 來源才生效；#233 把 splash 拆出來，行為照舊。）
+// 不再看 eva_sso_hint：那個 cookie 8 小時就過期，但 Chainlit 登入還有效 —— 直接開 AI-Eva
+// 的使用者從工具選單點工具時，標籤會卡在輸入框不送出（yillkid 2026-11-30 實測）。派工本來就看
+// msg.command，送出標籤字對任何登入方式都安全。
 (function () {
-  if (!/(^|;\s*)eva_sso_hint=/.test(document.cookie)) return;
   function visibleInput() {
     return Array.from(document.querySelectorAll("textarea, [contenteditable='true']")).find(function (node) {
       var rect = node.getBoundingClientRect();
