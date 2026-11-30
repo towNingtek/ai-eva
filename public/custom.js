@@ -221,3 +221,31 @@ function evaLangCookie() {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+
+// 開新對話時清掉輸入框裡殘留的工具標籤（Chainlit 會把上一次選的工具留在 composer）。
+// 留著的標籤單獨不會做任何事，卻讓人以為工具已選好、按下去沒反應（yillkid 2026-11-30）。
+// 標籤是 button#command-<app_id>，點一下就是 Chainlit 自己的「取消」。
+(function () {
+  var lastPath = location.pathname;
+  function isNewChat(path) { return !/\/thread\//.test(path); }
+  function clearChip() {
+    var chips = document.querySelectorAll('#message-composer button[id^="command-"]:not(#command-button)');
+    chips.forEach(function (b) { b.click(); });
+  }
+  function onChange() {
+    var path = location.pathname;
+    if (path === lastPath) return;
+    var was = lastPath; lastPath = path;
+    // 從某個對話（/thread/…）回到新對話首頁 → 清掉殘留標籤（等 composer 重畫）
+    if (isNewChat(path) && !isNewChat(was)) { setTimeout(clearChip, 300); setTimeout(clearChip, 1200); }
+  }
+  ["pushState", "replaceState"].forEach(function (k) {
+    var orig = history[k];
+    history[k] = function () { var r = orig.apply(this, arguments); onChange(); return r; };
+  });
+  window.addEventListener("popstate", onChange);
+  // 側欄／頁首的「新對話」按鈕（同一頁、路徑已是 / 時也要清）
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#new-chat-button")) { setTimeout(clearChip, 600); setTimeout(clearChip, 1500); }
+  }, true);
+})();
