@@ -100,3 +100,27 @@ def test_overlay_loads_custom_js_by_hash_param():
     overlay = (assets_version.PUBLIC / "tangle-lab-overlay.js").read_text(encoding="utf-8")
     head = overlay.split("\n", 5)
     assert any('searchParams.get("c")' in line and "custom.js?v=" in line for line in head)
+
+
+def test_galaxy_page_scripts_use_content_hash(tmp_path, monkeypatch):
+    """星圖頁的 match-orbit-live.js／galaxy-i18n.js 用內容雜湊當版本；內容一改網址就變（不再被 CDN 卡舊檔）。"""
+    import shutil
+    d = tmp_path / "tangle"; d.mkdir()
+    for name in ("tangle-match.html",) + embed_route.GALAXY_ASSETS:
+        shutil.copy(embed_route.GALAXY.parent / name, d / name)
+    monkeypatch.setattr(embed_route, "GALAXY", d / "tangle-match.html")
+    html = embed_route.galaxy_html()
+    for name in embed_route.GALAXY_ASSETS:
+        assert f"./{name}?v=live-match" not in html
+        assert f"./{name}?v={embed_route.content_hash(d / name)}" in html
+    before = embed_route.galaxy_html()
+    (d / "galaxy-i18n.js").write_text((d / "galaxy-i18n.js").read_text(encoding="utf-8") + "\n// changed\n", encoding="utf-8")
+    assert embed_route.galaxy_html() != before
+
+
+def test_galaxy_route_installed():
+    from starlette.applications import Starlette
+    app = Starlette()
+    assert embed_route.install(app)
+    paths = [getattr(r, "path", "") for r in app.router.routes]
+    assert "/public/tangle/tangle-match.html" in paths and "/public/workspace/embed.html" in paths
