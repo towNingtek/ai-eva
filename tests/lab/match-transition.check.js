@@ -142,6 +142,12 @@ let browser;
   await focusOn();
   await g.locator('body').press('Escape');
   ok(await focusOf() === null, 'Esc returns to the overview');
+  // 鍵盤焦點在外層工作區時按 Esc（真實情況：剛按了比較表的「在星圖中定位」）
+  await focusOn();
+  await panel.locator('[data-match-show]').first().focus();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok(await focusOf() === null, 'Esc pressed in the workspace also returns the galaxy to the overview');
   await focusOn();
   await g.locator('#zFit').click();
   ok(await focusOf() === null, 'reset (⛶) also returns to the overview');

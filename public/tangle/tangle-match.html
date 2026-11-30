@@ -1148,8 +1148,10 @@ computeVis();bigBang();initCanvas();syncMode();render();buildParticles();buildSp
  const st=document.createElement('style');st.textContent='#mfBack{position:absolute;right:14px;top:12px;z-index:14;display:none;font:12px inherit;font-family:inherit;color:#8fd8cf;background:rgba(16,21,28,.82);border:1px solid #2a3540;border-radius:8px;padding:5px 11px;cursor:pointer}#mfBack.on{display:block}';document.head.appendChild(st);
  const back=document.createElement('button');back.id='mfBack';back.type='button';back.textContent=GT('← 返回兩個星系');back.setAttribute('data-mf-back','');back.onclick=e=>{e.stopPropagation();mfLeave()};
  (document.getElementById('stage')||document.body).appendChild(back);
- document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(mf){mfLeave();return}
-   if(focus){focus=null;syncMode();draw();}});   // Esc：先離開一對，再離開聚焦回到總覽
+ const escBack=()=>{if(mf){mfLeave();return true}if(focus){focus=null;syncMode();draw();return true}return false};
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')escBack()});   // Esc：先離開一對，再離開聚焦回到總覽
+ // 鍵盤焦點常在外層工作區（使用者剛按了比較表的「在星圖中定位」）→ 工作區把 Esc 轉進來
+ window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data?.type==='mf-escape')escBack()});
  // 聚焦一顆行星時，左上角「← 回到總覽」（點空白處也能回去，但不好找；yillkid 2026-11-30）
  const ovst=document.createElement('style');ovst.textContent='#focusBack{position:absolute;left:14px;top:12px;z-index:14;display:none;font:12px inherit;font-family:inherit;color:#8fd8cf;background:rgba(16,21,28,.82);border:1px solid #2a3540;border-radius:8px;padding:5px 11px;cursor:pointer}#focusBack.on{display:block}#focusBack:hover{border-color:#8fd8cf}';document.head.appendChild(ovst);
  const ov=document.createElement('button');ov.id='focusBack';ov.type='button';ov.textContent=GT('← 回到總覽');ov.setAttribute('data-focus-back','');
