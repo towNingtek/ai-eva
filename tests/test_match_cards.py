@@ -267,4 +267,5 @@ def test_no_complement_still_gives_llm_the_peer_basis():
     assert other and other[0]["關係"] == "可聯合或交流" and other[0]["類別"] == "空間與場域"
     assert any(v for v in other[0]["雙方原文"].values())                 # 雙方原文有給
     assert "可以聯合或交流" in ctx["程式整理"]["互補性"]
+    assert all(ctx["程式整理"][f] != "不足" for f in ("互惠價值", "建議合作", "待確認"))   # 不預填「不足」讓模型照抄
     assert none_card["fields"]["互補性"] == "兩案都能提供空間"            # LLM 有依據就寫得出來

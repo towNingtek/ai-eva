@@ -449,6 +449,11 @@ def _context(result_entry: Mapping, a: Mapping, t: Mapping, fields: Mapping, why
     other = _other_relation_basis(result_entry, a, t, names or {})
     if other:
         ctx["其他關係"] = other
+        # 程式整理預填的「不足」會讓模型照抄（實測 gpt-4o-mini 三張卡全抄成不足）→ 改成指示它依其他關係寫
+        prog = ctx["程式整理"]
+        for f in (F_RECIPROCITY, F_COLLAB, F_CONFIRM):
+            if prog.get(f) in (INSUFFICIENT, None, ""):
+                prog[f] = "（請依「其他關係」撰寫）"
     return ctx
 
 
