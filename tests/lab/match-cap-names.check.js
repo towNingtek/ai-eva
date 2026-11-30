@@ -41,8 +41,9 @@ const server = http.createServer(async (req, res) => {
 const NAME = '[測試] 溪畔社區食農教育';
 const LONG_NAME = '[測試] 溪畔社區食農教育與青年返鄉共學實驗計畫第二期跨縣市聯合推廣暨在地農產品牌化與通路串接示範工作坊系列活動之社區食農體驗營隊';
 assert.ok(Array.from(LONG_NAME).length > 60, 'LONG_NAME must exceed the 60-char cap');
-const names = {a: NAME, b: '農產合作社', c: LONG_NAME};
-const targets = ['b', 'c'];
+const DOT_NAME = '【複本】桃園。思凡自然農園';   // 名稱裡有「。」（2026-11-30 實測結論被截成「…桃園。」）
+const names = {a: NAME, b: '農產合作社', c: LONG_NAME, d: DOT_NAME};
+const targets = ['b', 'c', 'd'];
 const projects = Object.entries(names).map(([uuid, name]) => ({uuid, name}));
 const KEYS = {B1: '空間與場域', B7: '市場與通路'};
 const side = pid => ({pid, name: names[pid], match: Object.fromEntries(Object.keys(KEYS).map(k => [k, {role: 'none', evidence: []}]))});
@@ -72,6 +73,9 @@ const cardsFor = lang => [
    '未評估': {}, '原文段落': [], '合作起步草案': null},
   {rank: 2, target: 'c', name: names.c,
    fields: {'為何推薦': '不足', '互補性': LONG_NAME + TAIL[lang], '互惠價值': '不足', '建議合作': '不足', '待確認': '不足', '風險': '不足'},
+   '未評估': {}, '原文段落': [], '合作起步草案': null},
+  {rank: 3, target: 'd', name: names.d,
+   fields: {'為何推薦': '不足', '互補性': '甲與' + DOT_NAME + '都能提供服務與體驗。後面還有一句。', '互惠價值': '不足', '建議合作': '不足', '待確認': '不足', '風險': '不足'},
    '未評估': {}, '原文段落': [], '合作起步草案': null},
 ];
 
@@ -122,6 +126,8 @@ function brokenName(text, name) {
       ok(b.replace(/…$/, '') === lead(lang).trimEnd(), `(a) lang=${lang}: cut right before the name`);
       ok(c === LONG_NAME + '…',
         `(b) lang=${lang}: name at sentence start kept whole: 「${c}」`);
+      const d = (await read('d')).trim();
+      ok(d === '甲與' + DOT_NAME + '都能提供服務與體驗。', `(c) lang=${lang}: a 。 inside a project name is not a sentence end: 「${d}」`);
       assert.deepEqual(errors, [], `${lang}: page errors`);
       await page.close();
     }
