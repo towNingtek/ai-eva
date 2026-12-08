@@ -124,3 +124,9 @@ def test_ask_eva_uses_text_mode_model(monkeypatch):
     monkeypatch.setattr(llm_mod, "make_llm", lambda **kw: seen.update(kw) or object())
     task._text_llm()
     assert seen.get("json_mode") is False
+
+
+def test_every_card_goes_to_the_llm():
+    """yillkid 2026-12-08：4 張建議卡都交給 AI 寫（對象最多 4 個）。"""
+    from app.apps.match_analysis import handler
+    assert task.CARD_TOP_N >= handler.MAX_TARGETS
