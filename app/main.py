@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import json
 import logging
 import os
 import tempfile
@@ -365,8 +366,10 @@ async def _auto_open_from_cookie() -> Optional[dict]:
 async def on_chat_resume(thread):
     # 關鍵：resumed thread 走的是這裡（不是 on_chat_start）→ 也要載入 SSO runtime，
     # 否則 cms_runtime=None，附件與副駕對話全失效（#66 實測踩到）。
-    await _load_sso_runtime()
+    loaded = await _load_sso_runtime()
     await _register_commands()
+    if not loaded and _is_sso_user():
+        await _say_sso_expired()
     if TANGLE_LAB:
         await tangle_lab.resume()
 
@@ -382,6 +385,39 @@ def _current_chainlit_user():
         except Exception:  # noqa: BLE001
             logger.warning("Unable to decode Chainlit websocket token", exc_info=True)
     return cl.user_session.get("user") or getattr(cl.context.session, "user", None)
+
+
+async def _sso_return_link() -> dict | None:
+    """這條 SSO 連線的「返回來源網站」（存在伺服器端 session，cookie 過期也拿得到）。"""
+    user = _current_chainlit_user()
+    sid = (getattr(user, "metadata", None) or {}).get("sso_session_id") if user else None
+    if not sid:
+        return None
+    try:
+        conn = await sso_surface._connect()
+        try:
+            row = await conn.fetchrow("SELECT identity FROM sso_sessions WHERE id = $1", sid)
+        finally:
+            await conn.close()
+        idn = row and (json.loads(row["identity"]) if isinstance(row["identity"], str) else row["identity"])
+        ret = (idn or {}).get("return")
+        return ret if isinstance(ret, dict) and str(ret.get("url", "")).startswith("https://") else None
+    except Exception:  # noqa: BLE001
+        logger.debug("sso return link lookup failed", exc_info=True)
+        return None
+
+
+async def _say_sso_expired() -> None:
+    """SSO 使用者的登入已失效（refresh 也過期）：明講並給回來源網站的連結（2026-12-08：點工具沒有任何回應）。"""
+    if cl.user_session.get("sso_expired_told"):
+        return
+    cl.user_session.set("sso_expired_told", True)
+    ret = await _sso_return_link()
+    if ret:
+        text = t("sso.expired_link", label=ret.get("label") or "CMS", url=ret["url"])
+    else:
+        text = t("sso.expired_nolink")
+    await cl.Message(content=text).send()
 
 
 def _is_sso_user() -> bool:
@@ -525,6 +561,9 @@ async def on_start():
         await _auto_open_from_cookie()
         return
 
+    if _is_sso_user():
+        await _say_sso_expired()
+        return
     await cl.Message(content=t("welcome.guest"), actions=await _app_actions()).send()
 
 
@@ -795,6 +834,10 @@ async def on_message(msg: cl.Message):
     if msg.command and not command_is_followup:
         app = get_by_id(msg.command)
         if app is not None:
+            if _is_sso_user() and cl.user_session.get("cms_runtime") is None and not await _load_sso_runtime():
+                cl.user_session.set("sso_expired_told", False)   # 每次點都要有回應
+                await _say_sso_expired()
+                return
             if not await _guard_app(app):
                 return
             logger.info("dispatch tool command → %s", app.id)

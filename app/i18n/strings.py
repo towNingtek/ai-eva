@@ -88,6 +88,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "ja": "⚠️ お使いのアカウントには「{app}」を利用する権限がありません。",
         "ko": "⚠️ 계정 권한으로는 \"{app}\"을(를) 사용할 수 없습니다.",
     },
+    "sso.expired_link": {
+        "zh": "⚠️ 你的登入已過期，工具暫時用不了。\n\n請回到 [{label}]({url})，在後台點「AI 秘書」重新進入（約 3 秒）。對話紀錄不會不見。",
+        "en": "⚠️ Your sign-in has expired, so the tools are unavailable.\n\nGo back to [{label}]({url}) and open \"AI Secretary\" again from the dashboard (about 3 seconds). Your conversations are kept.",
+        "ja": "⚠️ ログインの有効期限が切れたため、ツールが使えません。\n\n[{label}]({url}) に戻り、管理画面の「AI 秘書」から入り直してください（約 3 秒）。会話の記録は消えません。",
+        "ko": "⚠️ 로그인이 만료되어 도구를 사용할 수 없습니다.\n\n[{label}]({url})(으)로 돌아가 관리 화면의 \"AI 비서\"로 다시 들어오세요(약 3초). 대화 기록은 그대로 남습니다.",
+    },
+    "sso.expired_nolink": {
+        "zh": "⚠️ 你的登入已過期，工具暫時用不了。請回到原本的網站後台，點「AI 秘書」重新進入。對話紀錄不會不見。",
+        "en": "⚠️ Your sign-in has expired, so the tools are unavailable. Go back to the site's dashboard and open \"AI Secretary\" again. Your conversations are kept.",
+        "ja": "⚠️ ログインの有効期限が切れたため、ツールが使えません。元のサイトの管理画面に戻り、「AI 秘書」から入り直してください。会話の記録は消えません。",
+        "ko": "⚠️ 로그인이 만료되어 도구를 사용할 수 없습니다. 원래 사이트의 관리 화면으로 돌아가 \"AI 비서\"로 다시 들어오세요. 대화 기록은 그대로 남습니다.",
+    },
     "law.need_sso": {
         "zh": "⚠️ 請先從 CMS 重新進入 AI-Eva（法規檢核需要讀取你的專案）。",
         "en": "⚠️ Please re-enter AI-Eva from the CMS first (regulation check needs to read your projects).",
