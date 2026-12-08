@@ -209,3 +209,14 @@ def test_panel_dialog_shows_and_sends_the_same_message():
     assert "card.invite_message" in body and "data-invite-message" in body
     assert "quote.textContent = message" in body
     assert re.search(r"send\('invite', message \? \{target: card\.target, confirmed: true, message\}", body)
+
+
+def test_complement_sentence_keeps_project_names_with_periods():
+    """2026-12-08 實測：附言被截成「…與【複本】桃園。」——名稱裡的「。」不是句尾。"""
+    from app.matching import flow
+    msg = flow.invite_message("【複本】新竹金 BAMBOO", {
+        "建議合作": "可以先從共同開發永續材料的包裝解決方案開始",
+        "互補性": "【複本】新竹金 BAMBOO與【複本】桃園。職人雞（Dr. Chicken）都能提供產品與生產。另一句。"},
+        ["【複本】桃園。職人雞（Dr. Chicken）"])
+    assert msg.endswith("【複本】新竹金 BAMBOO與【複本】桃園。職人雞（Dr. Chicken）都能提供產品與生產。")
+    assert "另一句" not in msg

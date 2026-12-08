@@ -160,3 +160,11 @@ def test_replies_in_other_languages():
 
 def test_nothing_pending_no_replies_stays_silent():
     assert run(build_invite_reminder(FakeRuntime(_replies_payload()), lang="zh")) is None
+
+
+def test_replies_inside_cms_envelope():
+    """實站形狀：runtime 的 result 是整包 {"success", "data": {...}}（2026-12-08 實測開場沒顯示回覆）。"""
+    rt = FakeRuntime({"status": "ok", "result": {"success": True, "data": {"count": 0, "items": [], "replies": [
+        {"id": 14, "target_project_name": "職人雞", "status": "declined", "responded_at": "2026-12-08T05:42:04+00:00"}]}}})
+    r = run(build_invite_reminder(rt, lang="zh"))
+    assert r is not None and "**職人雞** 回覆「不願意」" in r.content

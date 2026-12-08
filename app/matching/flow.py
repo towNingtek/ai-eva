@@ -175,7 +175,26 @@ def _clip(text: str, room: int) -> str:
     return text if len(text) <= room else text[:max(room - 1, 0)].rstrip(_TRAIL) + "…"
 
 
-def invite_message(a_name: str, fields: Mapping | None) -> str:
+def first_sentence(text: str, names: Sequence[str] = ()) -> str:
+    """第一句；句尾標點落在專案名稱裡（例「【複本】桃園。職人雞」的「。」）不算句尾（2026-12-08 實測附言被截斷）。"""
+    text = str(text or "").strip()
+    spans = []
+    for n in names or ():
+        n = str(n or "")
+        if not n:
+            continue
+        i = text.find(n)
+        while i >= 0:
+            spans.append((i, i + len(n)))
+            i = text.find(n, i + 1)
+    for m in re.finditer(r"[。！？!?]|\.(?=\s|$)|\n", text):
+        if any(s0 <= m.start() < e0 for s0, e0 in spans):
+            continue
+        return text[:m.end()].strip()
+    return text
+
+
+def invite_message(a_name: str, fields: Mapping | None, names: Sequence[str] = ()) -> str:
     """站內邀請附言（≤ 200 字、不含網址）：
     「{發起專案名} 想跟你合作：{建議合作}。{互補性第一句}」；欄位「不足」略過該句；
     兩欄都不足 →「{發起專案名} 想跟你談談合作的可能」。
@@ -188,7 +207,7 @@ def invite_message(a_name: str, fields: Mapping | None) -> str:
     collab = collab.rstrip(_TRAIL)
     comp = ""
     if _has_content(fields.get(F_COMPLEMENT)):
-        comp = _no_links(_SENTENCE.match(str(fields.get(F_COMPLEMENT)).strip()).group(0))
+        comp = _no_links(first_sentence(str(fields.get(F_COMPLEMENT)), [a_name, *names]))
         if comp and comp[-1] not in "。！？!?.…":
             comp += "。"
     if not collab and not comp:
