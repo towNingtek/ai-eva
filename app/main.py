@@ -512,6 +512,7 @@ async def on_start():
         prefix = ""
         if reminder:
             prefix = reminder.content + "\n\n---\n\n"
+        if reminder and reminder.count:   # 只有「收到、待回覆」才需要回覆按鈕；只有回覆通知時不附
             actions = [cl.Action(
                 name=match_invites.ACTION_NAME, payload={"lang": reminder.lang},
                 label=match_invites.text("action", reminder.lang),

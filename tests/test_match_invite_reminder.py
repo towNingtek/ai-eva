@@ -121,3 +121,42 @@ def test_no_local_writes(tmp_path, monkeypatch):
     run(build_invite_reminder(rt, lang="zh"))
     run(build_invite_reminder(rt, lang="zh"))
     assert len(rt.calls) == 2
+
+
+# ── 我寄出的邀請有回覆（yillkid 2026-12-08：發起人要知道被婉拒）──────────────
+
+def _replies_payload(items=(), replies=()):
+    return {"status": "ok", "result": {"count": len(items), "items": list(items), "replies": list(replies)}}
+
+
+def test_replies_only_still_reminds_initiator():
+    rt = FakeRuntime(_replies_payload(replies=[
+        {"id": 7, "project_name": "新竹金", "target_project_name": "思凡農園", "status": "declined",
+         "responded_at": "2026-12-08T11:00:00+08:00"},
+        {"id": 8, "project_name": "新竹金", "target_project_name": "日日田", "status": "accepted",
+         "responded_at": "2026-12-08T10:00:00+08:00"}]))
+    r = run(build_invite_reminder(rt, lang="zh"))
+    assert r is not None and r.count == 0                       # 沒有待回覆的 → 不附回覆按鈕
+    assert "你寄出的媒合邀請有新的回覆" in r.content
+    assert "**思凡農園** 回覆「不願意」（2026-12-08 11:00）" in r.content
+    assert "**日日田** 回覆「願意合作」" in r.content
+
+
+def test_pending_and_replies_both_shown():
+    rt = FakeRuntime(_replies_payload(
+        items=[{"id": 1, "project_name": "石虎友善農田", "created_at": "2026-12-08"}],
+        replies=[{"id": 7, "target_project_name": "思凡農園", "status": "declined", "responded_at": "2026-12-08T11:00"}]))
+    r = run(build_invite_reminder(rt, lang="zh"))
+    assert r.count == 1 and "待回覆" in r.content and "不願意" in r.content
+
+
+def test_replies_in_other_languages():
+    rt = FakeRuntime(_replies_payload(replies=[
+        {"id": 7, "target_project_name": "思凡農園", "status": "declined", "responded_at": "2026-12-08T11:00"}]))
+    assert "not willing" in run(build_invite_reminder(rt, lang="en")).content
+    assert "見送り" in run(build_invite_reminder(rt, lang="ja")).content
+    assert "거절" in run(build_invite_reminder(rt, lang="ko")).content
+
+
+def test_nothing_pending_no_replies_stays_silent():
+    assert run(build_invite_reminder(FakeRuntime(_replies_payload()), lang="zh")) is None
