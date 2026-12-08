@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 # SSO session 存 PG（durable）—— ai-eva 重啟/部署後 session 仍在，使用者不會掉回散客（#44）。
 # 存 identity + manifest（不存 ToolRuntime 物件）；取回時用 manifest 重建 ToolRuntime（便宜）。
 _DATABASE_URL = os.getenv("DATABASE_URL", "")
+_RETURN_TTL = 30 * 86400   # 返回來源網站的連結（非機密）：登入過期後更需要它（2026-12-08 找不到返回鈕）
 _SESSION_TTL = 28800   # 8h（beta：1h 對一整天測試太短，會做到一半過期；prod 可再縮短或改 refresh）
 
 
@@ -413,7 +414,7 @@ async def sso_handoff(token: str, request: Request, refresh_token: str | None = 
         from urllib.parse import quote
         resp.set_cookie(
             "eva_return", quote(json.dumps(ret, ensure_ascii=False, separators=(",", ":")), safe=""),
-            httponly=False, secure=True, samesite="lax", max_age=_SESSION_TTL,
+            httponly=False, secure=True, samesite="lax", max_age=_RETURN_TTL,
         )
     else:
         resp.delete_cookie("eva_return")
