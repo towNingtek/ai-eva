@@ -42,6 +42,11 @@ _TEXT = {
         "view": "查看",
         "action": "📬 查看／回覆媒合邀請",
         "ask": "請列出我的媒合邀請，並告訴我怎麼回覆。",
+        "replies_header": "📮 你寄出的媒合邀請有新的回覆：",
+        "reply_line": "- **{to}** 回覆「{status}」（{when}）",
+        "status_accepted": "願意合作",
+        "status_declined": "不願意",
+        "replies_hint": "願意合作的，請到 CMS 後台「媒合合作確認」接著確認；完整清單在後台「我寄出的媒合邀請」。",
     },
     "en": {
         "header": "📬 You have {n} match invitation(s) awaiting your reply:",
@@ -50,6 +55,11 @@ _TEXT = {
         "view": "View",
         "action": "📬 View / reply to match invitations",
         "ask": "Please list my match invitations and tell me how to reply.",
+        "replies_header": "📮 New replies to match invitations you sent:",
+        "reply_line": "- **{to}** replied \"{status}\" ({when})",
+        "status_accepted": "willing to work together",
+        "status_declined": "not willing",
+        "replies_hint": "For willing ones, continue in \"Match confirmation\" in the CMS; the full list is under \"Match invitations I sent\".",
     },
     "ja": {
         "header": "📬 未回答のマッチング招待が {n} 件あります：",
@@ -58,6 +68,24 @@ _TEXT = {
         "view": "表示",
         "action": "📬 マッチング招待を確認／回答",
         "ask": "私のマッチング招待を一覧表示して、回答方法を教えてください。",
+        "replies_header": "📮 送ったマッチング招待に新しい返信があります：",
+        "reply_line": "- **{to}** の返信「{status}」（{when}）",
+        "status_accepted": "協力したい",
+        "status_declined": "見送り",
+        "replies_hint": "「協力したい」の場合は CMS 管理画面の「マッチング協力の確認」へ。一覧は「送ったマッチングの招待」にあります。",
+    },
+    "ko": {
+        "header": "📬 답변을 기다리는 매칭 초대가 {n}개 있습니다:",
+        "more": "…외 {n}개",
+        "unknown_project": "(이름 없는 프로젝트)",
+        "view": "보기",
+        "action": "📬 매칭 초대 보기／답변",
+        "ask": "내 매칭 초대를 보여 주고 답변 방법을 알려 주세요.",
+        "replies_header": "📮 보낸 매칭 초대에 새 답변이 있습니다:",
+        "reply_line": "- **{to}** 답변 \"{status}\" ({when})",
+        "status_accepted": "협력 희망",
+        "status_declined": "거절",
+        "replies_hint": "협력 희망이면 CMS 관리 화면의 \"매칭 협력 확인\"에서 이어서 확인하세요. 전체 목록은 \"보낸 매칭 초대\"에 있습니다.",
     },
 }
 
@@ -68,6 +96,8 @@ def normalize_lang(lang: Optional[str]) -> str:
         return "ja"
     if s.startswith("en"):
         return "en"
+    if s.startswith("ko"):
+        return "ko"
     return "zh"
 
 
@@ -94,6 +124,22 @@ def current_lang() -> str:
 
 def text(key: str, lang: Optional[str] = None) -> str:
     return _TEXT[normalize_lang(lang)][key]
+
+
+def format_replies(replies: list[dict], lang: Optional[str] = None) -> str:
+    """我寄出的邀請最近的回覆（含不願意）。"""
+    lang = normalize_lang(lang)
+    t = _TEXT[lang]
+    lines = [t["replies_header"]]
+    for r in replies[:MAX_LISTED]:
+        status = t.get(f"status_{r.get('status')}") or str(r.get("status") or "")
+        to = r.get("target_project_name") or r.get("project_name") or t["unknown_project"]
+        when = str(r.get("responded_at") or "").replace("T", " ")[:16]
+        lines.append(t["reply_line"].format(to=to, status=status, when=when))
+    if len(replies) > MAX_LISTED:
+        lines.append(t["more"].format(n=len(replies) - MAX_LISTED))
+    lines.append(t["replies_hint"])
+    return "\n".join(lines)
 
 
 @dataclass
@@ -166,16 +212,23 @@ async def build_invite_reminder(runtime: Any, lang: Optional[str] = None) -> Opt
             logger.warning("match invite reminder: %s failed: %r", TOOL_NAME,
                            (result or {}).get("reason") if isinstance(result, dict) else result)
             return None
-        items = _extract_list(result.get("result"))
+        payload = result.get("result")
+        items = _extract_list(payload)
         if items is None:
             logger.warning("match invite reminder: unexpected %s payload shape", TOOL_NAME)
             return None
         pending = [i for i in items if isinstance(i, dict) and _is_pending(i)]
-        if not pending:
+        replies = [r for r in ((payload or {}).get("replies") or [] if isinstance(payload, dict) else [])
+                   if isinstance(r, dict) and r.get("status") in ("accepted", "declined")]
+        if not pending and not replies:
             return None
         lang = normalize_lang(lang if lang is not None else current_lang())
-        return InviteReminder(count=len(pending), content=format_reminder(pending, lang),
-                              lang=lang, invites=pending)
+        parts = []
+        if pending:
+            parts.append(format_reminder(pending, lang))
+        if replies:   # yillkid 2026-12-08：發起人一進來就知道對方回覆了（含被婉拒）
+            parts.append(format_replies(replies, lang))
+        return InviteReminder(count=len(pending), content="\n\n".join(parts), lang=lang, invites=pending)
     except Exception:  # noqa: BLE001
         logger.exception("match invite reminder failed")
         return None
