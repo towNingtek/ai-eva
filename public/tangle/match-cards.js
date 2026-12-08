@@ -1,6 +1,7 @@
 // #215 媒合建議卡：真實媒合任務（mode=match&v=live-match）判斷完成後，在任務面板下方畫出伺服器給的卡。
 // 卡上只放白話（為何推薦＋原文段落、互補性…、未評估），不顯示 B 代號。
-// 按鈕：收藏／略過／補資料 → match_task card_action；寄站內邀請 → 先開確認框，按「確定」才送 invite（confirmed:true）。
+// 按鈕：寄站內邀請 → 先開確認框，按「確定」才送 invite（confirmed:true）；問 Eva → ask_pair（右邊 Eva 回答）。
+// 收藏／略過／補資料已拿掉（yillkid 2026-12-08：沒有後續用途、補資料易誤會）。
 // AI 不會自己寄：這裡是唯一會送出 invite 的地方，而且只在使用者按下確認框的「確定」之後。
 (() => {
   const q = new URLSearchParams(location.search);
@@ -52,13 +53,14 @@
   // 卡片欄位內容、專案名稱、計畫原文不翻；伺服器給的中文欄位名只換顯示標籤，data-field 保持原鍵。
   const MATCH_I18N = {
     zh: {
+      askEva: '問 Eva', askEvaSent: '→ Eva 在右邊回答',
       ops: {favorite: '收藏', skip: '略過', supplement: '補資料'},
       state: {favorite: '已收藏', skip: '已略過', asked: '已請 Eva 問補資料', noted: '補充已記下',
         invite: {confirm: '等待確認寄出', sent: '已寄出站內邀請', error: '邀請沒有寄出'},
         supplement: {ok: '補充已寫回計畫理念', declined: '補充只留在紀錄', not_manageable: '補充已記下（不可寫回）'}},
       confirm: name => `確定要寄站內邀請給「${name}」嗎？寄出後對方會收到通知。`, messageLabel: '附言：', ok: '確定寄出', cancel: '取消',
       invite: '寄站內邀請', invited: '已寄出邀請',
-      fields: {'為何推薦': '為何推薦', '互補性': '互補性', '互惠價值': '互惠價值', '建議合作': '建議合作', '待確認': '待確認', '風險': '風險'},
+      fields: {'為何推薦': '為何推薦', '互補性': '互補性', '互惠價值': '互惠價值', '建議合作': '建議合作', '待確認': '聯絡前可以先問', '風險': '風險'},
       quote: (plan, n, text) => `${plan}・第 ${n} 段：「${text}」`, quoteLabel: '原文',
       notEvaluated: '未評估', insufficient: '不足', sep: '、', pair: (k, v) => `${k}：${v}`,
       dims: {'議題與目標對象': '議題與目標對象', '合作可執行性': '合作可執行性', '跨國語境與成本': '跨國語境與成本', '階段與時程': '階段與時程'},
@@ -68,6 +70,7 @@
       thin: '這一案的計畫理念資訊太少，還無法判斷能怎麼合作', askInfo: '補充我方資料',
     },
     en: {
+      askEva: 'Ask Eva', askEvaSent: '→ Eva answers on the right',
       ops: {favorite: 'Save', skip: 'Skip', supplement: 'Add details'},
       state: {favorite: 'Saved', skip: 'Skipped', asked: 'Asked Eva to collect more details', noted: 'Details noted',
         invite: {confirm: 'Waiting for you to confirm', sent: 'Site invitation sent', error: 'Invitation was not sent'},
@@ -76,7 +79,7 @@
       confirm: name => `Send a site invitation to "${name}"? They will be notified once it is sent.`, messageLabel: 'Message:', ok: 'Send', cancel: 'Cancel',
       invite: 'Send site invitation', invited: 'Invitation sent',
       fields: {'為何推薦': 'Why suggested', '互補性': 'Complementarity', '互惠價值': 'Mutual value', '建議合作': 'Suggested collaboration',
-        '待確認': 'To confirm', '風險': 'Risks'},
+        '待確認': 'Ask them first', '風險': 'Risks'},
       quote: (plan, n, text) => `${plan}, paragraph ${n}: "${text}"`, quoteLabel: 'Original text',
       notEvaluated: 'Not evaluated', insufficient: 'Insufficient', sep: ', ', pair: (k, v) => `${k}: ${v}`,
       dims: {'議題與目標對象': 'Issues and target groups', '合作可執行性': 'Feasibility', '跨國語境與成本': 'Cross-border context and cost',
@@ -87,13 +90,14 @@
       thin: 'This plan says too little about its philosophy to tell how you could work together yet', askInfo: 'Add details on our side',
     },
     ja: {
+      askEva: 'Eva に聞く', askEvaSent: '→ Eva が右側で答えます',
       ops: {favorite: 'お気に入り', skip: 'スキップ', supplement: '情報を補う'},
       state: {favorite: 'お気に入り済み', skip: 'スキップ済み', asked: 'Eva に情報の補足を頼みました', noted: '補足を記録しました',
         invite: {confirm: '送信の確認待ち', sent: 'サイト内招待を送りました', error: '招待は送られませんでした'},
         supplement: {ok: '補足をプランの理念に書き戻しました', declined: '補足は記録のみに残しました', not_manageable: '補足を記録しました（書き戻しはできません）'}},
       confirm: name => `「${name}」にサイト内招待を送りますか？送ると相手に通知されます。`, messageLabel: 'メッセージ：', ok: '送信する', cancel: 'キャンセル',
       invite: 'サイト内招待を送る', invited: '招待を送りました',
-      fields: {'為何推薦': 'おすすめの理由', '互補性': '補完性', '互惠價值': '相互のメリット', '建議合作': '協力の提案', '待確認': '確認すること', '風險': 'リスク'},
+      fields: {'為何推薦': 'おすすめの理由', '互補性': '補完性', '互惠價值': '相互のメリット', '建議合作': '協力の提案', '待確認': '連絡前に確認すること', '風險': 'リスク'},
       quote: (plan, n, text) => `${plan}・${n} 段落目：「${text}」`, quoteLabel: '原文',
       notEvaluated: '未評価', insufficient: '情報不足です', sep: '、', pair: (k, v) => `${k}：${v}`,
       dims: {'議題與目標對象': 'テーマと対象者', '合作可執行性': '協力の実行可能性', '跨國語境與成本': '国をまたぐ文脈とコスト', '階段與時程': '段階とスケジュール'},
@@ -103,13 +107,14 @@
       thin: 'この案は計画の理念の情報が少なすぎて、どう協力できるかまだ判断できません', askInfo: 'こちらの情報を補う',
     },
     ko: {
+      askEva: 'Eva에게 묻기', askEvaSent: '→ Eva가 오른쪽에서 답합니다',
       ops: {favorite: '즐겨찾기', skip: '건너뛰기', supplement: '정보 보완'},
       state: {favorite: '즐겨찾기함', skip: '건너뜀', asked: 'Eva에게 정보 보완을 요청함', noted: '보완 내용 기록됨',
         invite: {confirm: '보내기 확인 대기 중', sent: '사이트 내 초대를 보냄', error: '초대를 보내지 못함'},
         supplement: {ok: '보완 내용을 계획 이념에 반영함', declined: '보완 내용은 기록에만 남김', not_manageable: '보완 내용 기록됨(반영 불가)'}},
       confirm: name => `"${name}"에게 사이트 내 초대를 보낼까요? 보내면 상대방에게 알림이 갑니다.`, messageLabel: '메시지:', ok: '보내기', cancel: '취소',
       invite: '사이트 내 초대 보내기', invited: '초대를 보냄',
-      fields: {'為何推薦': '추천 이유', '互補性': '보완성', '互惠價值': '상호 가치', '建議合作': '협력 제안', '待確認': '확인할 점', '風險': '위험'},
+      fields: {'為何推薦': '추천 이유', '互補性': '보완성', '互惠價值': '상호 가치', '建議合作': '협력 제안', '待確認': '연락 전에 물어볼 것', '風險': '위험'},
       quote: (plan, n, text) => `${plan}・${n}번째 단락: "${text}"`, quoteLabel: '원문',
       notEvaluated: '평가 안 함', insufficient: '정보 부족', sep: ', ', pair: (k, v) => `${k}: ${v}`,
       dims: {'議題與目標對象': '의제와 대상', '合作可執行性': '협력 실행 가능성', '跨國語境與成本': '국가 간 맥락과 비용', '階段與時程': '단계와 일정'},
@@ -120,7 +125,8 @@
     },
   };
   window.__MATCH_CARDS_I18N = MATCH_I18N;
-  const OPS = ['favorite', 'skip', 'supplement'];
+  // yillkid 2026-12-08：收藏／略過沒有後續用途、補資料補的是自己的理念（易誤會）→ 卡片只留寄站內邀請與問 Eva
+  const OPS = [];
   const LANG_ALIAS = {zh: 'zh', en: 'en', ja: 'ja', jp: 'ja', ko: 'ko', kr: 'ko'};
   const normLang = v => LANG_ALIAS[String(v || '').trim().toLowerCase().split(/[-_]/)[0]] || null;
   const cookieLang = () => {
@@ -324,6 +330,17 @@
     return {conclusion, whyIsConclusion: false, ruleNames, ruleText: isThin(why) ? '' : why};
   }
 
+  function askEvaButton(card) {
+    const b = node('button', T.askEva, {type: 'button', 'data-card-ask': ''});
+    b.onclick = () => {
+      send('ask_pair', {pa: snapshot?.result?.a || snapshot?.a, pb: card.target});
+      b.textContent = T.askEvaSent;
+      clearTimeout(b._t);
+      b._t = setTimeout(() => { b.textContent = T.askEva; }, 4000);
+    };
+    return b;
+  }
+
   function actionButton(op, card) {
     const b = node('button', T.ops[op], {type: 'button', 'data-card-op': op});
     b.onclick = () => send('card_action', {op, target: card.target});
@@ -336,9 +353,7 @@
     el.append(node('h4', `${card.rank}. ${card.name}`));
     el.append(node('p', T.thin, {class: 'mc-thin', 'data-thin-note': ''}));
     const actions = node('div', null, {class: 'mc-actions'});
-    const ask = node('button', T.askInfo, {type: 'button', 'data-card-op': 'supplement'});
-    ask.onclick = () => send('card_action', {op: 'supplement', target: card.target});
-    actions.append(ask);
+    actions.append(askEvaButton(card));
     el.append(actions);
     const line = stateLine(st);
     if (line) el.append(node('p', line, {class: 'mc-state', 'data-card-state': ''}));
@@ -408,11 +423,10 @@
 
     // 按鈕列（視覺上在結論下方）：寄站內邀請是唯一實心主要按鈕，其餘次要。
     const actions = node('div', null, {class: 'mc-actions'});
-    for (const op of OPS) actions.append(actionButton(op, card));
     const inv = node('button', st?.invite === 'sent' ? T.invited : T.invite, {type: 'button', class: 'mc-primary', 'data-card-invite': ''});
     inv.disabled = st?.invite === 'sent';
     inv.onclick = () => confirmInvite(card);
-    actions.append(inv);
+    actions.append(inv, askEvaButton(card));
     el.append(actions);
     const line = stateLine(st);
     if (line) el.append(node('p', line, {class: 'mc-state', 'data-card-state': ''}));
