@@ -125,6 +125,19 @@ async def get_sso_session(session_id: str | None, *, allow_expired: bool = False
             "runtime": ToolRuntime(manifest)}
 
 
+def _refresh_expired(token: str | None) -> bool:
+    """refresh token 的 exp 已過（只讀 payload，不驗章；驗章由 CMS 做）。"""
+    import base64
+    import time
+    try:
+        part = str(token or "").split(".")[1]
+        part += "=" * (-len(part) % 4)
+        exp = json.loads(base64.urlsafe_b64decode(part)).get("exp")
+        return bool(exp) and float(exp) <= time.time()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def refresh_sso_session(session_id: str | None) -> dict | None:
     """Rotate the callback credential（confirmed write 前、讀取 401 自癒、過期 session 復活都走這）。
 
@@ -159,7 +172,14 @@ async def refresh_sso_session(session_id: str | None) -> dict | None:
             return {"session_id": session_id, "identity": identity, "expired": False,
                     "refresh_token": next_refresh_token, "manifest": manifest,
                     "runtime": ToolRuntime(manifest)}
-        except Exception:
+        except Exception as exc:
+            # refresh token 本身過期／被拒（401）→ 降級沿用舊 credential 只會一直 401（2026-12-08：
+            # 8 天前的 session 每次都「self-heal ok」但工具全失敗）。這時回 None，讓呼叫端引導從 CMS 重新進入。
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status == 401 or _refresh_expired(refresh_token):
+                logger.warning("SSO refresh token rejected/expired for session %s → need re-entry from CMS",
+                               (session_id or "")[:8])
+                return None
             logger.warning("SSO credential refresh failed (degraded) for session %s", (session_id or "")[:8], exc_info=True)
             manifest = current["manifest"]
             conn = await _connect()

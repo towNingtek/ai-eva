@@ -298,7 +298,12 @@ async def _list(path: Path, task: dict, runtime, preselect_a: str | None = None)
         if bg and _current(path, task) is None:
             stale = True
             return
-        task.update(status="error", error=f"讀取專案清單失敗（{exc}），請按「開始新媒合」再試。", listing=False)
+        if "HTTP 401" in str(exc) or "UNAUTHORIZED" in str(exc):
+            # 登入憑證過期（CMS 回 401）：按「開始新媒合」也沒用，要從 Second Home 重新進入 AI 秘書
+            from app.matching import i18n as mi18n
+            task.update(status="error", error=mi18n.msg("sso.expired", _lang()), listing=False)
+        else:
+            task.update(status="error", error=f"讀取專案清單失敗（{exc}），請按「開始新媒合」再試。", listing=False)
     finally:
         if stale:
             _release(path)
