@@ -413,16 +413,14 @@ MSG: dict[str, dict[str, str]] = {
                            " · can join forces or exchange {p})",
                      "ja": "- **{name}**：{status}（補いあいの候補 {c}・いっしょに第三者をさがす {t}・連携や交流ができる {p}）",
                      "ko": "- **{name}**: {status} (보완 후보 {c} · 함께 제3자 찾기 {t} · 연대·교류 가능 {p})"},
-    "summary.cards": {"zh": "工作區列出 {n} 張媒合建議卡：可收藏、略過、補資料；"
-                            "要聯絡對方請按卡片上的「寄站內邀請」並確認，Eva 不會自動寄出。",
-                      "en": "The workspace lists {n} match suggestion card(s): you can save, skip or add information. "
-                            "To contact the other side, press \"Send an invitation\" on the card and confirm; "
-                            "Eva never sends anything automatically.",
-                      "ja": "ワークスペースにマッチングの提案カードが {n} 枚あります。お気に入り・スキップ・情報をおぎなうことができます。"
-                            "相手に連絡するときは、カードの「サイト内で招待を送る」を押して確認してください。Eva が自動で送ることはありません。",
-                      "ko": "작업 공간에 매칭 제안 카드 {n}장이 있습니다. 저장, 건너뛰기, 정보 보완을 할 수 있습니다. "
-                            "상대에게 연락하려면 카드의 \"사이트 내 초대 보내기\"를 누르고 확인하세요. "
-                            "Eva는 자동으로 보내지 않습니다."},
+    "summary.cards": {"zh": "工作區列出 {n} 張媒合建議卡。想聯絡對方，請按卡片上的「寄站內邀請」並確認，Eva 不會自動寄出；"
+                            "對某一案有疑問，按卡片上的「問 Eva」。",
+                      "en": "The workspace lists {n} match suggestion card(s). To contact the other side, press \"Send an invitation\" "
+                            "on the card and confirm (Eva never sends anything automatically); for questions about a project, press \"Ask Eva\".",
+                      "ja": "ワークスペースにマッチングの提案カードが {n} 枚あります。相手に連絡するときは、カードの「サイト内で招待を送る」を押して"
+                            "確認してください（Eva が自動で送ることはありません）。気になる案件はカードの「Eva に聞く」で質問できます。",
+                      "ko": "작업 공간에 매칭 제안 카드 {n}장이 있습니다. 상대에게 연락하려면 카드의 \"사이트 내 초대 보내기\"를 누르고 확인하세요"
+                            "(Eva가 자동으로 보내지 않습니다). 궁금한 프로젝트는 카드의 \"Eva에게 묻기\"로 물어보세요."},
     "fq.first": {"zh": "哪一案最值得先聯絡？", "en": "Which project is worth contacting first?",
                  "ja": "どの案件から連絡するのがよいですか？", "ko": "어느 프로젝트에 먼저 연락하는 게 좋을까요?"},
     "fq.why_no_complement": {"zh": "為什麼互補都是 0？", "en": "Why are there no complements?",

@@ -1,5 +1,6 @@
 // #215 媒合流程瀏覽器契約：判斷完成 → 任務面板出 3 張建議卡（為何推薦＋原文段落、無 B 代號）
-// → 收藏送 card_action → 寄站內邀請先出確認框（取消不送、確定才送 invite confirmed:true）。
+// → 問 Eva 送 ask_pair → 寄站內邀請先出確認框（取消不送、確定才送 invite confirmed:true）。
+// 收藏／略過／補資料已拿掉（yillkid 2026-12-08）。
 // 自己伺服 repo；Playwright 由 NODE_PATH 提供（找不到時退回 /tmp/pw/node_modules）。最後一行 PASS。
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -102,17 +103,21 @@ const cards = targets.map((t, i) => card(i + 1, t));
       assert.ok(why.includes('一方需要、另一方能提供'), 'why shows the rule');
       assert.ok((await c.locator('[data-why-quotes]').textContent()).includes('需要行銷通路協助販售農產品'), 'why shows the original text');
       assert.match(await c.locator('[data-not-evaluated]').textContent(), /未評估/);
-      for (const label of ['收藏', '略過', '補資料', '寄站內邀請']) assert.equal(await c.getByRole('button', {name: label}).count(), 1, label);
+      const labels = await c.locator('.mc-actions button').allTextContents();
+      assert.deepEqual(labels, ['寄站內邀請', '問 Eva'], `card buttons: ${labels}`);
+      for (const gone of ['收藏', '略過', '補資料']) assert.equal(await c.getByRole('button', {name: gone}).count(), 0, gone);
     }
-    ok(true, 'each card has 為何推薦 (rule + original text), 未評估, and the 4 buttons');
+    ok(true, 'each card has 為何推薦 (rule + original text), 未評估, and only 寄站內邀請 + 問 Eva');
     const text = await panel.locator('[data-match-cards]').textContent();
     ok(!/\bB[1-8]\b/.test(text), 'cards show no B codes');
 
-    // 2. 收藏 → card_action
-    await cardEls.nth(0).getByRole('button', {name: '收藏'}).click();
-    await waitAction('card_action');
-    assert.deepEqual((await evs('card_action'))[0], {kind: 'match_task', action: 'card_action', task_id: 'task-1', op: 'favorite', target: 'b'});
-    ok(true, '收藏 sends card_action {op:favorite, target}');
+    // 2. 問 Eva → ask_pair（右邊 Eva 回答這一對）
+    await cardEls.nth(0).getByRole('button', {name: '問 Eva'}).click();
+    await waitAction('ask_pair');
+    const ask = (await evs('ask_pair'))[0];
+    assert.equal(ask.pb, 'b'); assert.equal(ask.task_id, 'task-1');
+    ok((await cardEls.nth(0).locator('[data-card-ask]').textContent()).includes('Eva 在右邊回答'), '問 Eva sends ask_pair and says the answer is on the right');
+    ok((await evs('card_action')).length === 0, 'no card_action buttons left');
 
     // 3. 寄站內邀請：先出確認框；取消不送
     await cardEls.nth(1).getByRole('button', {name: '寄站內邀請'}).click();
@@ -132,10 +137,10 @@ const cards = targets.map((t, i) => card(i + 1, t));
     ok(true, 'confirming sends one invite event {target, confirmed:true}');
 
     // 5. 伺服器回寫狀態 → 卡上顯示
-    await push({...done, card_state: {b: {favorite: true}, c: {invite: 'sent'}}});
+    await push({...done, card_state: {c: {invite: 'sent'}}});
     await panel.locator('[data-match-card="c"] [data-card-state]').getByText('已寄出站內邀請').waitFor();
     ok(await panel.locator('[data-match-card="c"] [data-card-invite]').isDisabled(), 'sent invite cannot be sent again');
-    ok((await panel.locator('[data-match-card="b"] [data-card-state]').textContent()).includes('已收藏'), 'favorite state shown');
+    ok(await panel.locator('[data-match-card="b"] [data-card-state]').count() === 0, 'no leftover state line on other cards');
 
     // 6. 新任務清掉卡
     await push({...base, task_id: 'task-2', status: 'select', result: null});
