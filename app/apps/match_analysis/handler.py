@@ -212,8 +212,10 @@ def _default_llm():
 
 
 def judge_project(project: dict, llm: Any = None) -> dict:
-    """單案 philosophy → B1–B8（推論）。"""
-    return capability.analyze(project.get("philosophy_text") or plain(project.get("philosophy")), llm=llm)
+    """單案 philosophy → B1–B8（推論）＋補問答案（使用者明選的需要／能提供，不交給 AI 猜）。"""
+    from app.matching import supplement_roles
+    text = project.get("philosophy_text") or plain(project.get("philosophy"))
+    return supplement_roles.merge(capability.analyze(text, llm=llm), text)
 
 
 async def judge_all(projects: list[dict], llm: Any = None, on_judged: Any = None) -> dict[str, dict]:
