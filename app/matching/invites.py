@@ -162,6 +162,17 @@ def _extract_list(raw: Any) -> Optional[list]:
     return None
 
 
+def _extract_replies(raw: Any) -> list:
+    """CMS 回的是 {"success", "data": {count, items, replies}}；也接受直接 {replies}。"""
+    if isinstance(raw, dict):
+        if isinstance(raw.get("replies"), list):
+            return raw["replies"]
+        for k in ("data", "result"):
+            if isinstance(raw.get(k), dict):
+                return _extract_replies(raw[k])
+    return []
+
+
 def _first(d: dict, keys: tuple[str, ...]) -> Any:
     for k in keys:
         v = d.get(k)
@@ -218,7 +229,7 @@ async def build_invite_reminder(runtime: Any, lang: Optional[str] = None) -> Opt
             logger.warning("match invite reminder: unexpected %s payload shape", TOOL_NAME)
             return None
         pending = [i for i in items if isinstance(i, dict) and _is_pending(i)]
-        replies = [r for r in ((payload or {}).get("replies") or [] if isinstance(payload, dict) else [])
+        replies = [r for r in _extract_replies(payload)
                    if isinstance(r, dict) and r.get("status") in ("accepted", "declined")]
         if not pending and not replies:
             return None

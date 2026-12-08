@@ -770,7 +770,7 @@ async def _suggest(task: dict, infos: Mapping[str, dict], judged: Mapping[str, d
     flow.annotate_cards(built, projects, chunked)
     task["cards"] = flow.public_cards(built)
     for c in task["cards"]:  # #235：寄站內邀請的附言（確認框顯示全文，送出同一段）
-        c["invite_message"] = flow.invite_message(pa.get("name") or "", c.get("fields"))
+        c["invite_message"] = flow.invite_message(pa.get("name") or "", c.get("fields"), [c.get("name") or ""])
     task["card_state"] = {}
     task["progress"].append({"step": "cards", "count": len(built)})
     task["run_id"] = await flow.record_run(matched, built, tenant=scope["tenant"],
