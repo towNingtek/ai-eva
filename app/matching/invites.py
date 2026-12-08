@@ -126,6 +126,21 @@ def text(key: str, lang: Optional[str] = None) -> str:
     return _TEXT[normalize_lang(lang)][key]
 
 
+def local_time(value: Any) -> str:
+    """CMS 回 UTC ISO 時間 → 台北時間 'YYYY-MM-DD HH:MM'（2026-12-08：13:42 顯示成 05:42、或整串 ISO）。"""
+    from datetime import datetime, timedelta, timezone
+    s = str(value or "").strip()
+    if not s:
+        return ""
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        return s
+    if dt.tzinfo is None:
+        return dt.strftime("%Y-%m-%d %H:%M")
+    return dt.astimezone(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+
+
 def format_replies(replies: list[dict], lang: Optional[str] = None) -> str:
     """我寄出的邀請最近的回覆（含不願意）。"""
     lang = normalize_lang(lang)
@@ -134,7 +149,7 @@ def format_replies(replies: list[dict], lang: Optional[str] = None) -> str:
     for r in replies[:MAX_LISTED]:
         status = t.get(f"status_{r.get('status')}") or str(r.get("status") or "")
         to = r.get("target_project_name") or r.get("project_name") or t["unknown_project"]
-        when = str(r.get("responded_at") or "").replace("T", " ")[:16]
+        when = local_time(r.get("responded_at"))
         lines.append(t["reply_line"].format(to=to, status=status, when=when))
     if len(replies) > MAX_LISTED:
         lines.append(t["more"].format(n=len(replies) - MAX_LISTED))
@@ -196,7 +211,7 @@ def format_reminder(invites: list[dict], lang: Optional[str] = None) -> str:
     lines = [t["header"].format(n=len(invites))]
     for inv in invites[:MAX_LISTED]:
         project = _first(inv, _PROJECT_KEYS) or t["unknown_project"]
-        when = _first(inv, _TIME_KEYS)
+        when = local_time(_first(inv, _TIME_KEYS))
         url = _first(inv, _URL_KEYS)
         line = f"- **{project}**"
         if when:

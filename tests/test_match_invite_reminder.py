@@ -168,3 +168,13 @@ def test_replies_inside_cms_envelope():
         {"id": 14, "target_project_name": "職人雞", "status": "declined", "responded_at": "2026-12-08T05:42:04+00:00"}]}}})
     r = run(build_invite_reminder(rt, lang="zh"))
     assert r is not None and "**職人雞** 回覆「不願意」" in r.content
+
+
+def test_times_are_taipei_local():
+    """CMS 回 UTC：開場的時間要換成台北時間（2026-12-08 實測顯示 05:42，實際 13:42）。"""
+    from app.matching.invites import local_time
+    assert local_time("2026-12-08T05:42:04.534807+00:00") == "2026-12-08 13:42"
+    assert local_time("2026-12-08T13:38:43+08:00") == "2026-12-08 13:38"
+    assert local_time("2026-12-08") == "2026-12-08 00:00"
+    rt = FakeRuntime(_replies_payload(items=[{"id": 1, "project_name": "X", "created_at": "2026-12-08T05:38:43.8+00:00"}]))
+    assert "（2026-12-08 13:38）" in run(build_invite_reminder(rt, lang="zh")).content
