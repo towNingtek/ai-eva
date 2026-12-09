@@ -171,16 +171,30 @@ def test_all_insufficient_says_lets_talk(env):
     run(go())
 
 
-def test_message_not_shown_is_not_sent(env):
-    """面板沒回傳附言（或回傳的與卡上不同）→ 不附言，絕不寄出使用者沒看到的文字。"""
+def test_edited_message_is_sent_as_edited(env):
+    """附言可編輯（yillkid 2026-12-09）：送出的是使用者在確認框改過的文字。"""
     async def go():
         t = await select(env, llm_with(FULL))
         card = t["cards"][0]
         await task.handle_event(env.path, env.rt, {"task_id": t["task_id"], "action": "invite",
                                                    "target": card["target"], "confirmed": True,
-                                                   "message": "被竄改的附言 http://evil"})
+                                                   "message": "  你好，想跟你們聊聊下個月的市集。  "})
         [(_, args, _)] = env.rt.invites()
-        assert "message" not in args
+        assert args["message"] == "你好，想跟你們聊聊下個月的市集。"
+    run(go())
+
+
+@pytest.mark.parametrize("bad, problem", [("看這裡 http://evil.example/x", "has_link"), ("字" * 1001, "too_long")])
+def test_bad_edited_message_is_not_sent(env, bad, problem):
+    """含網址或超過 1000 字 → 不寄，卡片標成沒寄出（CMS 也會拒絕；這裡先擋）。"""
+    async def go():
+        t = await select(env, llm_with(FULL))
+        card = t["cards"][0]
+        await task.handle_event(env.path, env.rt, {"task_id": t["task_id"], "action": "invite",
+                                                   "target": card["target"], "confirmed": True, "message": bad})
+        assert env.rt.invites() == []
+        assert task._load(env.path)["card_state"][card["target"]]["invite"] == "error"
+        assert flow.invite_message_problem(bad) == problem
     run(go())
 
 
@@ -202,13 +216,13 @@ def test_message_is_capped_at_200_and_has_no_links():
     assert "互補" in msg
 
 
-def test_panel_dialog_shows_and_sends_the_same_message():
-    """面板：確認框列出 card.invite_message 全文，按「確定」送回的就是同一段。"""
+def test_panel_dialog_prefills_and_sends_the_edited_message():
+    """面板：確認框的附言是預填 card.invite_message 的輸入框，按「確定」送回框裡（可能改過）的文字。"""
     js = (ROOT / "public/tangle/match-cards.js").read_text(encoding="utf-8")
     body = js[js.index("function confirmInvite"):js.index("function stateLine")]
     assert "card.invite_message" in body and "data-invite-message" in body
-    assert "quote.textContent = message" in body
-    assert re.search(r"send\('invite', message \? \{target: card\.target, confirmed: true, message\}", body)
+    assert "node('textarea'" in body and "box.value = auto" in body
+    assert "send('invite', {target: card.target, confirmed: true, message})" in body
 
 
 def test_complement_sentence_keeps_project_names_with_periods():

@@ -150,7 +150,19 @@ def public_cards(cards: Sequence[Mapping]) -> list[dict]:
 
 # ── #235 站內邀請附言「為什麼找你」 ─────────────────────────────────
 
-INVITE_MESSAGE_MAX = 200
+INVITE_MESSAGE_MAX = 200          # 自動產生的附言長度（使用者可再改）
+INVITE_MESSAGE_LIMIT = 1000       # 使用者編輯後的上限（與 CMS MAX_MESSAGE 相同）
+# 與 CMS matching/services.py 的 _LINK 相同（CMS 會用它拒絕含網址的附言；這裡先擋，免得送出才失敗）
+_LINK_RE = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://|\bwww\.|\bmailto:|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/")
+
+
+def invite_message_problem(text: str) -> str | None:
+    """使用者編輯後的附言檢查：'too_long'／'has_link'／None（可以寄）。網址判斷與 CMS has_external_link 同義。"""
+    if len(text or "") > INVITE_MESSAGE_LIMIT:
+        return "too_long"
+    if _LINK_RE.search(text or ""):
+        return "has_link"
+    return None
 _URL = re.compile(r"(?:https?://|ftp://|www\.)\S*", re.I)
 _DOMAIN = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|tw|cc|io|jp|kr|info|gov|edu)\b\S*", re.I)
 _SENTENCE = re.compile(r"^.*?(?:[。！？!?]|\.(?=\s|$)|\n|$)", re.S)

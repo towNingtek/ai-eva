@@ -53,6 +53,7 @@
   // 卡片欄位內容、專案名稱、計畫原文不翻；伺服器給的中文欄位名只換顯示標籤，data-field 保持原鍵。
   const MATCH_I18N = {
     zh: {
+      editHint: (n, max) => `可以修改後再寄出（${n}／${max} 字）`, noLink: '附言不能含網址，請拿掉後再寄出',
       askEva: '問 Eva', askEvaSent: '→ Eva 在右邊回答',
       ops: {favorite: '收藏', skip: '略過', supplement: '補資料'},
       state: {favorite: '已收藏', skip: '已略過', asked: '已請 Eva 問補資料', noted: '補充已記下',
@@ -70,6 +71,7 @@
       thin: '這一案的計畫理念資訊太少，還無法判斷能怎麼合作', askInfo: '補充我方資料',
     },
     en: {
+      editHint: (n, max) => `You can edit this before sending (${n}/${max} characters)`, noLink: 'The message cannot contain links; please remove them',
       askEva: 'Ask Eva', askEvaSent: '→ Eva answers on the right',
       ops: {favorite: 'Save', skip: 'Skip', supplement: 'Add details'},
       state: {favorite: 'Saved', skip: 'Skipped', asked: 'Asked Eva to collect more details', noted: 'Details noted',
@@ -90,6 +92,7 @@
       thin: 'This plan says too little about its philosophy to tell how you could work together yet', askInfo: 'Add details on our side',
     },
     ja: {
+      editHint: (n, max) => `送る前に書きかえられます（${n}／${max} 文字）`, noLink: 'メッセージに URL は入れられません。消してから送ってください',
       askEva: 'Eva に聞く', askEvaSent: '→ Eva が右側で答えます',
       ops: {favorite: 'お気に入り', skip: 'スキップ', supplement: '情報を補う'},
       state: {favorite: 'お気に入り済み', skip: 'スキップ済み', asked: 'Eva に情報の補足を頼みました', noted: '補足を記録しました',
@@ -107,6 +110,7 @@
       thin: 'この案は計画の理念の情報が少なすぎて、どう協力できるかまだ判断できません', askInfo: 'こちらの情報を補う',
     },
     ko: {
+      editHint: (n, max) => `보내기 전에 고칠 수 있습니다(${n}/${max}자)`, noLink: '메시지에 링크를 넣을 수 없습니다. 지운 뒤 보내 주세요',
       askEva: 'Eva에게 묻기', askEvaSent: '→ Eva가 오른쪽에서 답합니다',
       ops: {favorite: '즐겨찾기', skip: '건너뛰기', supplement: '정보 보완'},
       state: {favorite: '즐겨찾기함', skip: '건너뜀', asked: 'Eva에게 정보 보완을 요청함', noted: '보완 내용 기록됨',
@@ -178,8 +182,11 @@
     .live-match .mc-card button.mc-primary:not(.mc-toggle){order:-1;color:#fff;background:#1f5fbf;border-color:#1f5fbf;font-weight:600}
     .live-match .mc-card button.mc-primary:not(.mc-toggle):hover{background:#174a96}
     .live-match .mc-card button:not(.mc-toggle):disabled{color:#3e4c59;background:#e4e7eb;border-color:#cbd2d9;cursor:default}
+    .live-match .mc-invite-message{width:100%;box-sizing:border-box;font:inherit;line-height:1.5;padding:8px;border:1px solid #9aa5b1;border-radius:6px;resize:vertical;color:#1f2933;background:#fff}
+    .live-match .mc-invite-label{display:block;margin:8px 0 4px;color:#1f2933;font-weight:600}
+    .live-match .mc-invite-meta{margin:4px 0 0;font-size:12px;color:#52606d}
+    .live-match .mc-invite-meta[data-invalid]{color:#b42318}
     .live-match .mc-dialog{position:fixed;inset:0;background:rgba(10,16,32,.45);display:flex;align-items:center;justify-content:center;z-index:50}
-    .live-match .mc-invite-message{margin:6px 0 10px;padding:6px 10px;border-left:3px solid #9aa5b1;background:#f5f7fa;white-space:pre-wrap}
     .live-match .mc-dialog>div{background:#fff;color:#1f2933;border-radius:10px;padding:14px 16px;max-width:380px}
     .live-match .mc-card{min-width:0;overflow-wrap:anywhere;word-break:break-word}
     .live-match .mc-card dd,.live-match .mc-card dt{min-width:0}
@@ -222,21 +229,33 @@
     dialog = node('div', null, {class: 'mc-dialog', 'data-invite-confirm': card.target, role: 'dialog', 'aria-modal': 'true'});
     const inner = node('div');
     inner.append(node('p', T.confirm(card.name)));
-    // #235：附言全文（伺服器由建議卡組成）；使用者看得到要寄什麼，送出的就是這一段。
-    const message = typeof card.invite_message === 'string' ? card.invite_message : '';
-    if (message) {
-      inner.append(node('p', T.messageLabel, {class: 'mc-invite-label'}));
-      const quote = node('blockquote', null, {class: 'mc-invite-message', 'data-invite-message': ''});
-      quote.textContent = message;  // 原文照列（不經 clean），與送出的 message 一字不差
-      inner.append(quote);
-    }
-    const row = node('div', null, {class: 'mc-actions'});
+    // 附言可編輯（yillkid 2026-12-09）：預先帶入建議卡組出的內容（#235），使用者可改；送出的就是框裡的字。
+    const auto = typeof card.invite_message === 'string' ? card.invite_message : '';
+    const LIMIT = 1000;  // 與 CMS MAX_MESSAGE 相同
+    inner.append(node('label', T.messageLabel, {class: 'mc-invite-label', for: `mc-invite-msg-${card.target}`}));
+    const box = node('textarea', null, {class: 'mc-invite-message', id: `mc-invite-msg-${card.target}`,
+      'data-invite-message': '', rows: '5', maxlength: String(LIMIT)});
+    box.value = auto;
+    const meta = node('p', '', {class: 'mc-invite-meta', 'data-invite-count': ''});
+    const LINK = /\b[a-z][a-z0-9+.-]*:\/\/|\bwww\.|\bmailto:|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\//i;
     const ok = node('button', T.ok, {type: 'button', 'data-invite-ok': ''});
+    const refresh = () => {
+      const n = Array.from(box.value).length;
+      const link = LINK.test(box.value);
+      meta.textContent = link ? T.noLink : T.editHint(n, LIMIT);
+      meta.toggleAttribute('data-invalid', link || n > LIMIT);
+      ok.disabled = link || n > LIMIT;
+    };
+    box.oninput = refresh;
+    inner.append(box, meta);
+    refresh();
+    const row = node('div', null, {class: 'mc-actions'});
     const cancel = node('button', T.cancel, {type: 'button', 'data-invite-cancel': ''});
     ok.onclick = () => {
+      const message = box.value.trim();
       closeDialog();
       if (snapshot?.task_id !== taskId) return;
-      send('invite', message ? {target: card.target, confirmed: true, message} : {target: card.target, confirmed: true});
+      send('invite', {target: card.target, confirmed: true, message});
     };
     cancel.onclick = closeDialog;
     row.append(ok, cancel);

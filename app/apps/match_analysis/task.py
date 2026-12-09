@@ -241,7 +241,7 @@ async def _list(path: Path, task: dict, runtime, preselect_a: str | None = None)
             initiable = None
         first = [p["uuid"] for p in initiable or ()]
         names = {p["uuid"]: p["name"] for p in initiable or () if p.get("name")}
-        items = await handler.list_items(runtime)
+        items = await handler.list_all(runtime)   # 自己的＋本站公開對象
         for p in items:
             if p["name"]:
                 names.setdefault(p["uuid"], p["name"])
@@ -812,10 +812,19 @@ async def on_card(path: Path, task: dict, runtime, data: Mapping) -> None:
         elif state.get("invite") == "sent":
             return
         else:
-            # #235：附言只送使用者在確認框看到的那段（面板回傳的 message 與卡上附言相同才附上）。
-            message = card.get("invite_message") or ""
-            if data.get("message") != message:
-                message = ""
+            # 附言可編輯（yillkid 2026-12-09）：預先帶入建議卡組出的內容，送出使用者確認框裡的文字。
+            # 不能含網址、≤ 1000 字（CMS 同一規則）；不合格就不寄，告訴使用者原因。
+            raw = data.get("message")
+            # 面板沒帶附言欄位 → 不附言（絕不寄出使用者在確認框沒看到的文字，#235 原則）
+            message = raw.strip() if isinstance(raw, str) else ""
+            problem = flow.invite_message_problem(message)
+            if problem:
+                state["invite"] = "error"
+                from app.matching import i18n as mi18n
+                await _say(mi18n.msg(f"invite.{problem}", _lang(), n=flow.INVITE_MESSAGE_LIMIT))
+                _save(path, task)
+                await _publish(task)
+                return
             res = await flow.send_invite(runtime, project_uuid=a, target_project_uuid=target,
                                          confirmed=True, message=message)
             ok = res.get("status") == "ok"

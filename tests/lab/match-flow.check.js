@@ -129,12 +129,21 @@ const cards = targets.map((t, i) => card(i + 1, t));
     await page.waitForTimeout(200);
     ok(await panel.locator('[data-invite-confirm]').count() === 0 && (await evs('invite')).length === 0, 'cancel closes the dialog and sends nothing');
 
-    // 4. 確定 → invite（confirmed:true）
+    // 4. 附言可編輯（yillkid 2026-12-09）：預填 → 含網址時不能寄 → 改成一般文字 → 送出改過的內容
     await cardEls.nth(1).getByRole('button', {name: '寄站內邀請'}).click();
-    await panel.locator('[data-invite-confirm="c"]').getByRole('button', {name: '確定寄出'}).click();
+    const dlg = panel.locator('[data-invite-confirm="c"]');
+    const box = dlg.locator('textarea[data-invite-message]');
+    ok(await box.isEditable(), 'the message is an editable text box');
+    await box.fill('看這裡 https://evil.example/x');
+    ok(await dlg.getByRole('button', {name: '確定寄出'}).isDisabled()
+      && (await dlg.locator('[data-invite-count]').textContent()).includes('不能含網址'), 'a link disables 確定寄出 and says why');
+    await box.fill('你好，想約下個月一起討論市集。');
+    ok((await dlg.locator('[data-invite-count]').textContent()).includes('15／1000'), 'shows the character count');
+    await dlg.getByRole('button', {name: '確定寄出'}).click();
     await waitAction('invite');
-    assert.deepEqual(await evs('invite'), [{kind: 'match_task', action: 'invite', task_id: 'task-1', target: 'c', confirmed: true}]);
-    ok(true, 'confirming sends one invite event {target, confirmed:true}');
+    assert.deepEqual(await evs('invite'), [{kind: 'match_task', action: 'invite', task_id: 'task-1', target: 'c', confirmed: true,
+      message: '你好，想約下個月一起討論市集。'}]);
+    ok(true, 'confirming sends one invite event with the edited message');
 
     // 5. 伺服器回寫狀態 → 卡上顯示
     await push({...done, card_state: {c: {invite: 'sent'}}});
