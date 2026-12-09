@@ -134,8 +134,44 @@ async def list_items(runtime) -> list[dict]:
     return list(out.values())
 
 
+CANDIDATES_TOOL = "list_match_candidates"   # CMS：本站前台公開、寄得出邀請的對象（yillkid 2026-12-09）
+
+
+async def list_candidates(runtime) -> list[dict]:
+    """本站公開的比較對象 [{uuid, name}]；CMS 還沒有這個工具或呼叫失敗 → []（退回只有自己的專案）。"""
+    allowed = getattr(runtime, "is_allowed", None)
+    if callable(allowed) and not allowed(CANDIDATES_TOOL):
+        return []
+    try:
+        result = await runtime.execute(CANDIDATES_TOOL, {})
+    except Exception:  # noqa: BLE001
+        logger.warning("match_analysis: %s raised", CANDIDATES_TOOL, exc_info=True)
+        return []
+    if result.get("status") != "ok":
+        logger.warning("match_analysis: %s failed: %s", CANDIDATES_TOOL, result.get("reason") or result.get("status"))
+        return []
+    data = _data(result)
+    items = data.get("items", []) if isinstance(data, dict) else []
+    out = []
+    for it in items if isinstance(items, list) else []:
+        if isinstance(it, dict) and isinstance(it.get("uuid"), str) and it["uuid"]:
+            out.append({"uuid": it["uuid"], "name": plain(it.get("name"))})
+    return out
+
+
+async def list_all(runtime) -> list[dict]:
+    """比較清單＝自己的專案（list_my_projects）＋本站公開對象（list_match_candidates），去重。
+    之前只有前者：一般使用者只看得到自己名下 → 找不到任何別人（2026-12-09）。"""
+    out, seen = [], set()
+    for p in [*await list_items(runtime), *await list_candidates(runtime)]:
+        if p["uuid"] not in seen:
+            seen.add(p["uuid"])
+            out.append(p)
+    return out
+
+
 async def list_uuids(runtime) -> list[str]:
-    return [p["uuid"] for p in await list_items(runtime)]
+    return [p["uuid"] for p in await list_all(runtime)]
 
 
 async def fetch_info(runtime, uuid: str) -> dict | None:
