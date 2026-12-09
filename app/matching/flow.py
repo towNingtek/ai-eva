@@ -156,6 +156,23 @@ INVITE_MESSAGE_LIMIT = 1000       # 使用者編輯後的上限（與 CMS MAX_ME
 _LINK_RE = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://|\bwww\.|\bmailto:|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/")
 
 
+def invite_card(fields: Mapping | None, names: Sequence[str] = ()) -> dict:
+    """邀請卡內容（Lani 2026-12-09）：reason＝為什麼推薦配對（互補性、互惠價值各取一句），
+    pitch＝一句話想合作什麼（建議合作第一句）。欄位「不足」略過；不含網址；長度上限同 CMS。"""
+    from app.matching.cards import F_COLLAB, F_COMPLEMENT, F_RECIPROCITY
+
+    fields = fields or {}
+
+    def sentence(key):
+        v = fields.get(key)
+        return _no_links(first_sentence(str(v), names)) if _has_content(v) else ""
+
+    reason = "".join(x for x in (sentence(F_COMPLEMENT), sentence(F_RECIPROCITY)) if x)
+    # 一句話：建議合作的第一個子句（逗號／分號前），去掉網址後殘留的「詳情見」之類尾巴
+    pitch = re.split(r"[，,；;]", sentence(F_COLLAB), maxsplit=1)[0].rstrip(_TRAIL)
+    return {"reason": _clip(reason, 1000), "pitch": _clip(pitch, 200)}
+
+
 def invite_message_problem(text: str) -> str | None:
     """使用者編輯後的附言檢查：'too_long'／'has_link'／None（可以寄）。網址判斷與 CMS has_external_link 同義。"""
     if len(text or "") > INVITE_MESSAGE_LIMIT:
@@ -273,14 +290,32 @@ class InviteNotConfirmed(PermissionError):
 
 
 async def send_invite(runtime, *, project_uuid: str, target_project_uuid: str,
-                      confirmed: bool, message: str = "") -> dict:
+                      confirmed: bool, message: str = "", reason: str = "", pitch: str = "") -> dict:
     """寄站內邀請：只有使用者按下並確認（confirmed=True）才呼叫 CMS /matching/invite。"""
     if confirmed is not True:
         raise InviteNotConfirmed("寄站內邀請需要使用者確認")
     args = {"project_uuid": str(project_uuid), "target_project_uuid": str(target_project_uuid)}
     if message:
         args["message"] = message
-    return await _call(runtime, INVITE_TOOL, args)
+    endpoint = INVITE_TOOL
+    # 邀請卡欄位：CMS 舊版 manifest 沒宣告這兩個參數時不送（避免被拒）
+    declared = _declared_params(runtime, endpoint)
+    for k, v in (("reason", reason), ("pitch", pitch)):
+        if v and (declared is None or k in declared):
+            args[k] = v
+    return await _call(runtime, endpoint, args)
+
+
+def _declared_params(runtime, endpoint: str):
+    """manifest 裡這個工具宣告的參數名；拿不到就回 None（不擋）。"""
+    try:
+        tools = getattr(runtime, "_tools", None)
+        if not isinstance(tools, dict):
+            return None
+        t = tools.get(tool_name(runtime, endpoint))
+        return set((t.get("parameters") or {}).keys()) if isinstance(t, dict) else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 async def _call(runtime, endpoint: str, args: dict) -> dict:

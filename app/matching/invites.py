@@ -17,6 +17,7 @@ from typing import Any, Callable, Optional
 logger = logging.getLogger(__name__)
 
 TOOL_NAME = "list_my_match_invites"
+SEEN_TOOL = "mark_match_replies_seen"   # CMS：記下已看過寄出邀請的回覆
 ACTION_NAME = "match_invites"
 MAX_LISTED = 5
 
@@ -254,6 +255,13 @@ async def build_invite_reminder(runtime: Any, lang: Optional[str] = None) -> Opt
             parts.append(format_reminder(pending, lang))
         if replies:   # yillkid 2026-12-08：發起人一進來就知道對方回覆了（含被婉拒）
             parts.append(format_replies(replies, lang))
+        if replies:
+            # 提醒過了 → 記為已看，下次開場只提之後的新回覆（Lani 2026-12-09）；失敗不影響提醒
+            try:
+                if not callable(is_allowed) or is_allowed(SEEN_TOOL):
+                    await runtime.execute(SEEN_TOOL, {})
+            except Exception:  # noqa: BLE001
+                logger.warning("match invite reminder: %s failed", SEEN_TOOL, exc_info=True)
         return InviteReminder(count=len(pending), content="\n\n".join(parts), lang=lang, invites=pending)
     except Exception:  # noqa: BLE001
         logger.exception("match invite reminder failed")

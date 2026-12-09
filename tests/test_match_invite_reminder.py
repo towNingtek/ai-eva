@@ -178,3 +178,21 @@ def test_times_are_taipei_local():
     assert local_time("2026-12-08") == "2026-12-08 00:00"
     rt = FakeRuntime(_replies_payload(items=[{"id": 1, "project_name": "X", "created_at": "2026-12-08T05:38:43.8+00:00"}]))
     assert "（2026-12-08 13:38）" in run(build_invite_reminder(rt, lang="zh")).content
+
+
+def test_replies_marked_seen_after_greeting():
+    """開場提醒過回覆 → 呼叫 mark_match_replies_seen，下次只提新的（Lani 2026-12-09）。"""
+    from app.matching.invites import SEEN_TOOL
+    rt = FakeRuntime(_replies_payload(replies=[
+        {"id": 7, "target_project_name": "職人雞", "status": "declined", "responded_at": "2026-12-08T05:42:00+00:00"}]),
+        tools=(TOOL_NAME, SEEN_TOOL))
+    run(build_invite_reminder(rt, lang="zh"))
+    assert SEEN_TOOL in [c[0] for c in rt.calls]
+
+
+def test_no_replies_does_not_mark_seen():
+    from app.matching.invites import SEEN_TOOL
+    rt = FakeRuntime(_replies_payload(items=[{"id": 1, "project_name": "X", "created_at": "2026-12-08"}]),
+                     tools=(TOOL_NAME, SEEN_TOOL))
+    run(build_invite_reminder(rt, lang="zh"))
+    assert SEEN_TOOL not in [c[0] for c in rt.calls]

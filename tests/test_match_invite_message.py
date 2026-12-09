@@ -41,7 +41,9 @@ class Runtime:
         self.calls = []
         self._tools = {
             "matching_card_action": {"endpoint": "/matching/card_action"},
-            "matching_invite": {"endpoint": "/matching/invite"},
+            "matching_invite": {"endpoint": "/matching/invite",
+                                "parameters": {"project_uuid": {}, "target_project_uuid": {}, "message": {},
+                                               "reason": {}, "pitch": {}}},
         }
 
     def invites(self):
@@ -234,3 +236,38 @@ def test_complement_sentence_keeps_project_names_with_periods():
         ["【複本】桃園。職人雞（Dr. Chicken）"])
     assert msg.endswith("【複本】新竹金 BAMBOO與【複本】桃園。職人雞（Dr. Chicken）都能提供產品與生產。")
     assert "另一句" not in msg
+
+
+def test_invite_card_reason_and_pitch_from_fields():
+    """邀請卡（Lani 2026-12-09）：reason＝互補性＋互惠價值各一句，pitch＝建議合作第一句；不足略過、不含網址。"""
+    out = flow.invite_card({cards.F_COMPLEMENT: "甲需要通路，乙能提供。第二句", cards.F_RECIPROCITY: "雙方都多了客源。",
+                            cards.F_COLLAB: "先一起辦市集。再看看 https://x.com"}, ["甲", "乙"])
+    assert out["reason"] == "甲需要通路，乙能提供。雙方都多了客源。"
+    assert out["pitch"] == "先一起辦市集"
+    assert flow.invite_card({cards.F_COLLAB: "不足"}) == {"reason": "", "pitch": ""}
+
+
+def test_invite_sends_card_fields(env):
+    async def go():
+        t = await select(env, llm_with(FULL))
+        card = t["cards"][0]
+        await task.handle_event(env.path, env.rt, {"task_id": t["task_id"], "action": "invite",
+                                                   "target": card["target"], "confirmed": True, "message": "你好"})
+        [(_, args, _)] = env.rt.invites()
+        assert args["pitch"] == "先在穀倉辦一場小型市集試試看"
+        assert args["reason"].startswith("一方有場地、一方有通路")
+    run(go())
+
+
+
+def test_old_cms_without_card_params_gets_no_extra_args(env):
+    """CMS 還沒宣告 reason／pitch 參數時不送（避免舊版拒收），附言照送。"""
+    async def go():
+        env.rt._tools["matching_invite"]["parameters"] = {"project_uuid": {}, "target_project_uuid": {}, "message": {}}
+        t = await select(env, llm_with(FULL))
+        card = t["cards"][0]
+        await task.handle_event(env.path, env.rt, {"task_id": t["task_id"], "action": "invite",
+                                                   "target": card["target"], "confirmed": True, "message": "你好"})
+        [(_, args, _)] = env.rt.invites()
+        assert "reason" not in args and "pitch" not in args and args["message"] == "你好"
+    run(go())
