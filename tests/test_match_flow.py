@@ -300,7 +300,7 @@ def test_clarify_answer_asks_writeback_and_appends_only_on_consent(env):
         target, pending = _supplement(env, t)
         t = await pending
         assert t["clarify"] == {"target": target, "uuid": "a", "question": t["cards"][0]["fields"][cards.F_CONFIRM]}
-        assert any("補資料" in m.content for m in Message.sent)
+        assert any("補充我方資料" in m.content for m in Message.sent)   # 2026-11-30 起按鈕與提問改名「補充我方資料」
 
         asked = []
         out = await task.answer_clarify(env.path, env.cms, "預計十月在穀倉辦。",

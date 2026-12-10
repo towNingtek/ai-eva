@@ -97,6 +97,9 @@ TEXT: dict[str, dict[str, str]] = {
                 "ko": "국경을 넘는 맥락과 비용"},
     "階段與時程": {"en": "Stage & timeline", "ja": "段階とスケジュール", "ko": "단계와 일정"},
     # 狀態名稱（pair.STATUS_TEXT）
+    "可以聯絡・建議先確認": {"en": "Worth contacting — check one thing first", "ja": "連絡してよい・先に確認を", "ko": "연락해 볼 만함・먼저 확인"},
+    "值得聊聊": {"en": "Worth a conversation", "ja": "話してみる価値あり", "ko": "이야기해 볼 만함"},
+    "目前沒有明顯關係": {"en": "No clear link yet", "ja": "今のところ目立つ関係なし", "ko": "아직 뚜렷한 관계 없음"},
     "先補資料": {"en": "Fill in information first", "ja": "まず情報をおぎなう", "ko": "먼저 정보 보완"},
     "可探索": {"en": "Worth exploring", "ja": "さぐってみる価値あり", "ko": "탐색 가능"},
     "可排序・未建議": {"en": "Rankable, not suggested", "ja": "並べかえ可・おすすめなし",

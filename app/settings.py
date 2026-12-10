@@ -18,6 +18,10 @@ LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "").strip()
 LITELLM_LINE_KEY = os.getenv("LITELLM_LINE_KEY", "").strip()
 LITELLM_DEFAULT_MODEL = os.getenv("LITELLM_DEFAULT_MODEL", "cloud-fast")
 LITELLM_CHEAP_MODEL = os.getenv("LITELLM_CHEAP_MODEL", "local-cheap")
+# 媒合兩組模型可分開設定（Lani 2026-12-09：測試站建議卡、問 Eva 用 gpt-5.4，其他維持預設）。
+# 空字串＝跟 LITELLM_DEFAULT_MODEL。
+MATCH_CARDS_MODEL = os.getenv("MATCH_CARDS_MODEL", "").strip()
+MATCH_ASK_MODEL = os.getenv("MATCH_ASK_MODEL", "").strip()
 
 LINE_CHANNEL_SECRET = os.getenv("LINE_CHANNEL_SECRET", "").strip()
 LINE_CHANNEL_ACCESS_TOKEN = os.getenv("LINE_CHANNEL_ACCESS_TOKEN", "").strip()

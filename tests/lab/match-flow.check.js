@@ -102,7 +102,7 @@ const cards = targets.map((t, i) => card(i + 1, t));
       const why = await c.locator('[data-field="為何推薦"]').textContent();
       assert.ok(why.includes('一方需要、另一方能提供'), 'why shows the rule');
       assert.ok((await c.locator('[data-why-quotes]').textContent()).includes('需要行銷通路協助販售農產品'), 'why shows the original text');
-      assert.match(await c.locator('[data-not-evaluated]').textContent(), /未評估/);
+      assert.match(await c.locator('[data-not-evaluated]').textContent(), /這次沒有評估/);
       const labels = await c.locator('.mc-actions button').allTextContents();
       assert.deepEqual(labels, ['寄站內邀請', '問 Eva'], `card buttons: ${labels}`);
       for (const gone of ['收藏', '略過', '補資料']) assert.equal(await c.getByRole('button', {name: gone}).count(), 0, gone);

@@ -1023,8 +1023,10 @@ async def ask_pair(task: dict, data: Mapping, llm: Any = None) -> None:
 
 def _text_llm():
     """問 Eva／追問用：純文字回覆（handler._default_llm 是 JSON 模式，回白話會被拒：400 must contain 'json'）。"""
-    from app.core.llm import make_llm
-    return make_llm(temperature=0.3, streaming=False, json_mode=False)
+    from app.core.llm import make_llm, temperature_for
+    from app.settings import MATCH_ASK_MODEL
+    alias = MATCH_ASK_MODEL or None   # 問 Eva／追問的模型可單獨設定（空＝預設模型）
+    return make_llm(alias=alias, temperature=temperature_for(alias, 0.3), streaming=False, json_mode=False)
 
 
 FOLLOW_SYSTEM = """你是媒合顧問助理 Eva。使用者剛完成一次媒合，下面是這次所有比較對象的已知結果（不重新判斷）。

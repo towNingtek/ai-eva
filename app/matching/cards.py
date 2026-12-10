@@ -156,7 +156,11 @@ def _call(llm: Any, messages: list[dict]) -> Any:
 def _default_llm():
     from app.core.llm import make_llm  # 延後載入：測試注入假物件時不需要 langchain / LiteLLM 設定
 
-    return make_llm(temperature=0, streaming=False, json_mode=True)
+    from app.core.llm import temperature_for
+    from app.settings import MATCH_CARDS_MODEL
+
+    alias = MATCH_CARDS_MODEL or None   # 建議卡模型可單獨設定（空＝預設模型）
+    return make_llm(alias=alias, temperature=temperature_for(alias, 0), streaming=False, json_mode=True)
 
 
 def parse_reply(reply: Any) -> dict:

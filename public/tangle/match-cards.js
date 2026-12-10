@@ -53,6 +53,7 @@
   // 卡片欄位內容、專案名稱、計畫原文不翻；伺服器給的中文欄位名只換顯示標籤，data-field 保持原鍵。
   const MATCH_I18N = {
     zh: {
+      notEvaluatedNote: x => `這次沒有評估：${x}（第一期不評估這些面向）`,
       editHint: (n, max) => `可以修改後再寄出（${n}／${max} 字）`, noLink: '附言不能含網址，請拿掉後再寄出',
       askEva: '問 Eva', askEvaSent: '→ Eva 在右邊回答',
       ops: {favorite: '收藏', skip: '略過', supplement: '補資料'},
@@ -71,6 +72,7 @@
       thin: '這一案的計畫理念資訊太少，還無法判斷能怎麼合作', askInfo: '補充我方資料',
     },
     en: {
+      notEvaluatedNote: x => `Not assessed this time: ${x} (outside phase 1)`,
       editHint: (n, max) => `You can edit this before sending (${n}/${max} characters)`, noLink: 'The message cannot contain links; please remove them',
       askEva: 'Ask Eva', askEvaSent: '→ Eva answers on the right',
       ops: {favorite: 'Save', skip: 'Skip', supplement: 'Add details'},
@@ -92,6 +94,7 @@
       thin: 'This plan says too little about its philosophy to tell how you could work together yet', askInfo: 'Add details on our side',
     },
     ja: {
+      notEvaluatedNote: x => `今回は評価していません：${x}（第 1 期の対象外）`,
       editHint: (n, max) => `送る前に書きかえられます（${n}／${max} 文字）`, noLink: 'メッセージに URL は入れられません。消してから送ってください',
       askEva: 'Eva に聞く', askEvaSent: '→ Eva が右側で答えます',
       ops: {favorite: 'お気に入り', skip: 'スキップ', supplement: '情報を補う'},
@@ -110,6 +113,7 @@
       thin: 'この案は計画の理念の情報が少なすぎて、どう協力できるかまだ判断できません', askInfo: 'こちらの情報を補う',
     },
     ko: {
+      notEvaluatedNote: x => `이번에는 평가하지 않음: ${x} (1단계 범위 밖)`,
       editHint: (n, max) => `보내기 전에 고칠 수 있습니다(${n}/${max}자)`, noLink: '메시지에 링크를 넣을 수 없습니다. 지운 뒤 보내 주세요',
       askEva: 'Eva에게 묻기', askEvaSent: '→ Eva가 오른쪽에서 답합니다',
       ops: {favorite: '즐겨찾기', skip: '건너뛰기', supplement: '정보 보완'},
@@ -155,6 +159,7 @@
     .live-match .mc-card h4{margin:0;font-size:15px;color:#1f2933;order:0}
     .live-match .mc-lead{order:1}
     .live-match .mc-label{display:block;color:#52606d;font-size:12px}
+    .live-match .mc-note-small{order:9;margin:4px 0 0;font-size:12px;color:#52606d}
     .live-match .mc-conclusion{margin:0;font-size:15px;font-weight:600;color:#1f2933}
     .live-match .mc-actions{display:flex;flex-wrap:wrap;gap:6px;order:2}
     .live-match .mc-state{color:#2f6b3a;font-size:12px;margin:0;order:2}
@@ -343,7 +348,7 @@
     const why = clean(f['為何推薦']);
     const plainWhy = !isThin(why) && !RULE_TEXT.test(why) && Array.from(why.replace(MK_ANY, '')).length <= MAX_CONCLUSION;
     if (plainWhy) return {conclusion: why, whyIsConclusion: true, ruleNames: [], ruleText: ''};
-    const src = CONCLUSION_FROM.map(k => f[k]).find(v => !isThin(v));
+    const src = CONCLUSION_FROM.map(k => f[k]).find(v => !isThin(v) && !RULE_TEXT.test(clean(v)));
     const conclusion = cap(clean(src != null ? firstSentence(clean(src), knownNames(card)) : T.whyFallback), knownNames(card));
     const ruleNames = isThin(why) ? [] : [...new Set([...why.replace(MK_ANY, '').matchAll(RULE_NAME)].map(m => m[1].trim()))];
     return {conclusion, whyIsConclusion: false, ruleNames, ruleText: isThin(why) ? '' : why};
@@ -429,16 +434,18 @@
       el.append(basis);
     }
 
-    // 其他欄位
+    // 其他欄位：沒有內容（「不足」）的整列不顯示（Lani 2026-12-09：一排「不足」像在扣分）；
+    // 帶規則用語（「依規則『…』」）的欄位不放在卡面，規則在「看依據」裡。
     const dl = node('dl');
     for (const [k, v] of Object.entries(fields)) {
-      if (k === '為何推薦') continue;
+      if (k === '為何推薦' || isThin(v) || RULE_TEXT.test(clean(v))) continue;
       dl.append(node('dt', T.fields[k] || k), node('dd', valueText(v), {'data-field': k}));
     }
-    const ne = Object.keys(card['未評估'] || {});
-    if (ne.length) dl.append(node('dt', T.notEvaluated),
-      node('dd', ne.map(n => T.pair(T.dims[n] || n, T.notEvaluated)).join(T.sep), {'data-not-evaluated': ''}));
     if (dl.childNodes.length) el.append(dl);
+    // 未評估：第一期刻意不評估的面向 → 卡片最下方一行小字（不再佔一整列）
+    const ne = Object.keys(card['未評估'] || {});
+    if (ne.length) el.append(node('p', T.notEvaluatedNote(ne.map(n => T.dims[n] || n).join(T.sep)),
+      {class: 'mc-note-small', 'data-not-evaluated': ''}));
 
     // 按鈕列（視覺上在結論下方）：寄站內邀請是唯一實心主要按鈕，其餘次要。
     const actions = node('div', null, {class: 'mc-actions'});

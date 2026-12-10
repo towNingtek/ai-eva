@@ -43,3 +43,11 @@ def make_llm(
         streaming=streaming,
         **extra,
     )
+
+
+def temperature_for(alias: str | None, wanted: float) -> float:
+    """gpt-5 系列（含 openai-5.4-xiaozhen 這類別名）只吃 temperature=1，給其他值會 400。"""
+    name = (alias or "").lower()
+    if "5.4" in name or "gpt-5" in name or "openai-5" in name:
+        return 1
+    return wanted
