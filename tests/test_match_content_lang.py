@@ -55,7 +55,8 @@ ALL = [A, T1, T2, T3]
 
 # 修改前（#227 之前）zh 快照的 sha256：建議卡、render、render_reply、disclaimer、_status_text。
 # 2026-11-30 更新：唯一差別是沒有互補的第 3 名卡，互補性由「不足」改寫出「可聯合或交流」（yillkid：整張卡都是不足）。
-ZH_GOLDEN = "a7a14e112c864bea77a293f6e5b6462647420f7d92ab5152f04a21940a83b28c"
+# 2026-12-10 更新：唯一差別是狀態顯示文字「先補資料」→「可以聯絡・建議先確認」（Lani 第二批，判斷不動）。
+ZH_GOLDEN = "bc3ce6cef2f80209e0a750ab6779a7bb4e73b103bd532c60668b9e9dd1ccdb02"
 
 LLM_REPLY = {
     "zh": {"互補性": "對方在 B7 上能補足。", "互惠價值": "", "建議合作": "先辦市集。",

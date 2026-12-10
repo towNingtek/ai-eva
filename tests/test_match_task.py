@@ -246,7 +246,7 @@ def test_result_is_galaxy_shaped_from_real_judgement(env):
         assert a["match"]["B3"] == {"role": "none", "evidence": []}
         ab = next(p for p in res["pairs"] if p["pb"] == "b")
         assert ab["pair"] == "a|b"
-        assert ab["status"] == "CLARIFY_FIRST" and ab["status_text"] == "先補資料"
+        assert ab["status"] == "CLARIFY_FIRST" and ab["status_text"] == "可以聯絡・建議先確認"
         assert ab["counts"]["complement"] == 2
         ac = next(p for p in res["pairs"] if p["pb"] == "c")
         assert ac["relations"]["共同尋找第三方"] == ["B7"]

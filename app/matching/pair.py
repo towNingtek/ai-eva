@@ -37,7 +37,9 @@ B_KEYS = [f"B{i}" for i in range(1, 9)]
 NEED, OFFER, BOTH, NONE = "NEED", "OFFER", "BOTH", "none"
 
 CLARIFY_FIRST, EXPLORE, ELIGIBLE, RECOMMEND = "CLARIFY_FIRST", "EXPLORE", "ELIGIBLE", "RECOMMEND"
-STATUS_TEXT = {CLARIFY_FIRST: "先補資料", EXPLORE: "可探索", ELIGIBLE: "可排序・未建議", "EXCLUDED": "不在範圍"}
+# 畫面上的白話說法（Lani 2026-12-09）：只改顯示，狀態代碼與 status_rules 的判斷不動。
+# 原本「先補資料」讓老闆以為排第一的對象不值得聯絡；它的規則原文是「可能適合但缺關鍵資料」。
+STATUS_TEXT = {CLARIFY_FIRST: "可以聯絡・建議先確認", EXPLORE: "值得聊聊", ELIGIBLE: "目前沒有明顯關係", "EXCLUDED": "不在範圍"}
 REL_COMPLEMENT, REL_THIRD_PARTY, REL_PEER = "互補候選", "共同尋找第三方", "可聯合或交流"
 
 

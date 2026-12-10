@@ -113,5 +113,5 @@ def test_questions_follow_yaml_strings(tmp_path):
 
 def test_analyze_pair_with_capability_output_shape():
     out = pair.analyze_pair("a", A, "b", B, names=NAMES)
-    assert out["status"] == CLARIFY_FIRST and out["status_text"] == "先補資料"
+    assert out["status"] == CLARIFY_FIRST and out["status_text"] == "可以聯絡・建議先確認"
     assert out["next_question"]["field"] == "用途"

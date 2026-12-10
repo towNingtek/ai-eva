@@ -1226,7 +1226,7 @@ computeVis();bigBang();initCanvas();syncMode();render();buildParticles();buildSp
 // ── Step C: match status (SH-COLLAB-03 §5; standard v1.1 status_rules + status_transition). Added block. ──────────────
 // Computed from the same data + rules as the server; the server is the source of truth after a supplement
 // (Eva confirms → 'mf-status' message). RECOMMEND is never shown in phase 1 (Q4).
-window.MF_STATUS_TEXT={EXPLORE:GI18N.t('可探索'),CLARIFY_FIRST:GI18N.t('先補資料'),ELIGIBLE:GI18N.t('可排序・未建議'),EXCLUDED:GI18N.t('不在範圍')};
+window.MF_STATUS_TEXT={EXPLORE:GI18N.t('值得聊聊'),CLARIFY_FIRST:GI18N.t('可以聯絡・建議先確認'),ELIGIBLE:GI18N.t('目前沒有明顯關係'),EXCLUDED:GI18N.t('不在範圍')};
 window.MF_FILLED=window.MF_FILLED||{};   // "pid:key:field" → true, set by the server after a confirmed answer
 let MF_SERVER_STATUS=null;
 window.mfStatus=function(){
