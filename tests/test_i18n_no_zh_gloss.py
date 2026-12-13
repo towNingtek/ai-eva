@@ -111,3 +111,17 @@ class TestStripGloss(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoInlineChineseWordsTest(unittest.TestCase):
+    """v7 份 B（2026-12-13）：韓文句子裡夾未翻譯的中文詞「礼盒」。"""
+
+    def test_directive_forbids_untranslated_chinese_words_inside_sentences(self):
+        for lang in ("en", "ja", "ko"):
+            d = language_directive(lang)
+            self.assertIn("Do not leave untranslated Chinese words inside your sentences", d)
+            self.assertIn("礼盒", d)                      # 實例放在規則裡，模型才看得懂指的是什麼
+            self.assertIn("quoted original or a project/organisation name", d)   # 引用與專案名照舊可留中文
+
+    def test_zh_has_no_directive(self):
+        self.assertEqual(language_directive("zh"), "")
