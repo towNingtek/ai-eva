@@ -10,6 +10,7 @@ APP_LABELS: dict[str, dict[str, str]] = {
     "regulation_check": {"zh": "法規檢核", "en": "Regulation check", "ja": "法規チェック", "ko": "법규 검토"},
     "chart_analysis": {"zh": "圖表查詢", "en": "Chart query", "ja": "グラフ照会", "ko": "차트 조회"},
     # ai-eva#237：新版媒合入口改名「尋找媒合夥伴」排第一；舊版標「即將下線」排最後（等 townway#63 退場）
+    "match_replay": {"zh": "媒合紀錄回看", "en": "Match record review", "ja": "マッチング記録の振り返り", "ko": "매칭 기록 되돌아보기"},
     "match_analysis": {"zh": "尋找媒合夥伴", "en": "Find matching partners", "ja": "マッチング相手を探す", "ko": "매칭 파트너 찾기"},
     "project_match": {"zh": "舊版媒合（即將下線）", "en": "Legacy matching (retiring)", "ja": "旧マッチング（終了予定）", "ko": "이전 매칭(종료 예정)"},
     "social_post": {"zh": "社群貼文", "en": "Social post", "ja": "SNS投稿", "ko": "소셜 게시물"},
