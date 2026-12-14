@@ -50,6 +50,8 @@ class App:
         # ai-eva#237：工具列排序（小的在前；同值照目錄順序）與外觀小標（"new"／"legacy"／None）
         self.order: int = int(meta.get("order", DEFAULT_ORDER))
         self.badge: str | None = meta.get("badge")
+        # ai-eva#313：只限 CMS 總管理者／系統管理者（例：媒合紀錄回看）；其他角色不出選單、不派送
+        self.admin_only: bool = bool(meta.get("admin_only", False))
         self.handle: Handler = handle
 
     @property
@@ -147,6 +149,8 @@ def role_allows(app: App, role_apps: dict | None) -> bool:
     app 不在 role_apps 裡 → 不限制（CMS 只列出有角色限制的 app）。
     值不是 True 就擋（CMS 說了算，型別錯也不放行）。
     """
+    if app is not None and getattr(app, "admin_only", False):
+        return bool(role_apps) and role_apps.get("__admin__") is True
     if not role_apps or app is None:
         return True
     if app.id not in role_apps:

@@ -199,7 +199,12 @@ def _set_role_apps(manifest) -> None:
     """CMS manifest 的 `apps`（{app_id: bool}，#308 角色層開關）放進 session。
     舊版 CMS 沒帶 → None → 不限制（向後相容）。"""
     apps = (manifest or {}).get("apps")
-    cl.user_session.set("role_apps", apps if isinstance(apps, dict) else None)
+    role = (manifest or {}).get("role")
+    cl.user_session.set("cms_role", role if isinstance(role, str) else None)   # ai-eva#313 媒合紀錄回看
+    apps = dict(apps) if isinstance(apps, dict) else ({} if isinstance(role, str) else None)
+    if apps is not None:
+        apps["__admin__"] = role in ("總管理者", "系統管理者")
+    cl.user_session.set("role_apps", apps)
 
 
 def _role_apps() -> Optional[dict]:

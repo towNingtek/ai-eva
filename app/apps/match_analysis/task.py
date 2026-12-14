@@ -866,8 +866,12 @@ async def on_card(path: Path, task: dict, runtime, data: Mapping) -> None:
                                          reason=ic.get("reason", ""), pitch=ic.get("pitch", ""))
             ok = res.get("status") == "ok"
             state["invite"] = "sent" if ok else "error"
-            await flow.record_action(task.get("run_id"), "invite", target=target, actor=actor,
-                                     payload={"result": res.get("status"), "reason": res.get("reason")})
+            payload = {"result": res.get("status"), "reason": res.get("reason")}
+            iid = flow.invite_id_of(res) if ok else None
+            if iid is not None:
+                payload["invite_id"] = iid   # #313：串 CMS 之後的回覆、三關確認、草稿紀錄
+                state["invite_id"] = iid
+            await flow.record_action(task.get("run_id"), "invite", target=target, actor=actor, payload=payload)
             await _say(f"已寄出站內邀請給「{card['name']}」。" if ok
                        else f"站內邀請沒有寄出（{res.get('reason') or res.get('status')}），請稍後再試。")
     else:
