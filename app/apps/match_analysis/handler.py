@@ -89,7 +89,7 @@ def _bname(key: str, lang: Any = DEFAULT_LANG) -> str:
 
 
 def not_evaluated(lang: Any = DEFAULT_LANG) -> list[str]:
-    """第一期未評估的四個維度（YAML out_of_scope.not_used；lang≠zh 時給顯示用譯名）。"""
+    """未評估的維度（YAML out_of_scope.not_used；#300 起四維已判斷 → 空清單；lang≠zh 時給顯示用譯名）。"""
     return [mi.tr(d, lang) for d in (_std().get("out_of_scope") or {}).get("not_used") or []]
 
 
@@ -252,10 +252,16 @@ def _default_llm():
 
 
 def judge_project(project: dict, llm: Any = None) -> dict:
-    """單案 philosophy → B1–B8（推論）＋補問答案（使用者明選的需要／能提供，不交給 AI 猜）。"""
-    from app.matching import supplement_roles
+    """單案 philosophy → B1–B8（推論）＋補問答案（使用者明選的需要／能提供，不交給 AI 猜）＋四維原文依據（#300）。"""
+    from app.matching import dimensions, supplement_roles
     text = project.get("philosophy_text") or plain(project.get("philosophy"))
-    return supplement_roles.merge(capability.analyze(text, llm=llm), text)
+    out = supplement_roles.merge(capability.analyze(text, llm=llm), text)
+    try:
+        out["four_dimensions"] = dimensions.analyze(text, llm=llm)
+    except Exception:  # noqa: BLE001 —— 四維判斷失敗＝四維都不足（不臆測），不影響兩維
+        logger.exception("match_analysis: 四維判斷失敗")
+        out["four_dimensions"] = dimensions.judge("", {})
+    return out
 
 
 async def judge_all(projects: list[dict], llm: Any = None, on_judged: Any = None) -> dict[str, dict]:

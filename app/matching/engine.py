@@ -3,7 +3,9 @@
 - 只算兩維（yillkid 2026-11-23：先做兩維）：
   ① need_offer  Need／Offer 互補：A 需要的對方能不能提供、對方需要的 A 能不能提供（雙向／單向／無）
   ② b1_b8       B1–B8 能力互補：每一類的關係（互補候選／共同尋找第三方／可聯合或交流），互補候選條數
-  議題、可執行性、跨國成本、階段時程四維一律輸出「未評估」。
+  ③–⑥ 議題與目標對象、合作可執行性、跨國語境與成本、階段與時程（#300，Lani 2026-12-14）：
+  與兩維同樣由 LLM 找原文依據（dimensions.py），每維只說「依據在哪一邊」並附雙方原文；
+  **不打分、不加權重、不設門檻，也不進排序**（排序規則仍只依兩維）。
 - 各維度分開輸出，**不合成單一總分**；排序依 ranking_profile.yaml 的規則逐條比較
   （雙向互補優先 → 互補候選數），全部相同依指定順序，同一 profile 重跑順序必相同。
 - 硬條件（非公開、不同站…）不符就排除並記原因。
@@ -166,7 +168,8 @@ def evaluate(a: Mapping, target: Mapping, std: Mapping | None = None) -> dict:
         "peer": sorted(peer, key=B_KEYS.index),
         "categories": per_key,
     }
-    return {DIM_NEED_OFFER: need_offer, DIM_B1_B8: b1_b8}
+    from app.matching import dimensions as four
+    return {DIM_NEED_OFFER: need_offer, DIM_B1_B8: b1_b8, **four.pair(a_caps, t_caps)}
 
 
 def b1_b8_verdict(n: int) -> str:
@@ -271,7 +274,7 @@ def match(a: Mapping, targets: Sequence[Mapping], *, profile: Mapping | Path | s
         "targets": [str(t["id"]) for t in targets],
         "dimensions": {k: {"name": (prof.get("dimensions") or {}).get(k, {}).get("name", k),
                            "原文": (prof.get("dimensions") or {}).get(k, {}).get("原文", "")}
-                       for k in DIMENSIONS},
+                       for k in (*DIMENSIONS, *FOUR_DIMENSIONS) if k in (prof.get("dimensions") or {}) or k in DIMENSIONS},
         "not_evaluated": not_evaluated,
         "results": results,
         "excluded": excluded,
@@ -305,6 +308,21 @@ def ranking_config(profile: Mapping) -> dict:
     }
 
 
+FOUR_DIMENSIONS = ("topic", "feasibility", "cross_border_cost", "stage_timeline")
+
+
+async def write_four_dimensions(conn, run_id: int, r: Mapping) -> None:
+    """#300 四維寫進媒合紀錄（每維一筆判斷，附雙方原文依據；沒有分數）。"""
+    for dim in FOUR_DIMENSIONS:
+        d = (r.get("dimensions") or {}).get(dim)
+        if not d:
+            continue
+        await rec.add_judgement(conn, run_id, target=r["target"], dimension=dim, verdict=d["verdict"],
+                                rationale=d["verdict"],
+                                evidence={"a_evidence": d.get("a_evidence") or [],
+                                          "target_evidence": d.get("target_evidence") or []})
+
+
 # ── 寫入媒合紀錄（#198） ─────────────────────────────────────────────
 
 async def write_record(conn, result: Mapping, *, tenant: str, initiator: str, model: str = "",
@@ -332,6 +350,7 @@ async def write_record(conn, result: Mapping, *, tenant: str, initiator: str, mo
             )
             await rec.add_judgement(conn, run_id, target=r["target"], dimension=dim, verdict=d["verdict"],
                                     rationale=d.get("rationale", d["verdict"]), evidence=evidence)
+        await write_four_dimensions(conn, run_id, r)
     await rec.add_event(conn, run_id, "ranked", actor=actor,
                         payload={"order": result["order"], "ranking": result["ranking"],
                                  "profile_id": result["profile_id"]})

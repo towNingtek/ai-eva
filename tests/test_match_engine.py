@@ -87,7 +87,8 @@ def test_duplicate_or_self_rejected():
 def test_two_dimensions_separate_no_total():
     r = eng.match(A, [T_BI, T_ONE1, T_NONE])
     for res in r["results"]:
-        assert set(res["dimensions"]) == {"need_offer", "b1_b8"}
+        # #300：六維都輸出；排序只用兩維（不合成總分）
+        assert set(res["dimensions"]) == {"need_offer", "b1_b8", "topic", "feasibility", "cross_border_cost", "stage_timeline"}
         assert res["dimensions"]["need_offer"]["verdict"] in (eng.BIDIRECTIONAL, eng.ONE_WAY, eng.NO_COMPLEMENT)
         assert res["dimensions"]["b1_b8"]["verdict"].startswith("互補候選")
     keys = {k.lower() for k in walk_keys(r)}
@@ -116,14 +117,16 @@ def test_evidence_quotes_from_philosophy():
 
 # ── (c) 四維標「未評估」 ─────────────────────────────────────────────
 
-def test_four_dimensions_not_evaluated():
+def test_four_dimensions_evidence_only_and_not_ranked():
+    """#300：四維有結論（依據在哪一邊），未評估清單為空；排序規則與設定快照仍只用兩維。"""
     r = eng.match(A, [T_BI, T_ONE1])
     want = {"議題與目標對象", "合作可執行性", "跨國語境與成本", "階段與時程"}
-    assert {v["name"] for v in r["not_evaluated"].values()} == want
-    assert all(v["status"] == "未評估" for v in r["not_evaluated"].values())
+    assert r["not_evaluated"] == {}
     for res in r["results"]:
-        assert len(res["not_evaluated"]) == 4
-        assert all(v["status"] == "未評估" for v in res["not_evaluated"].values())
+        names = {res["dimensions"][k]["name"] for k in ("topic", "feasibility", "cross_border_cost", "stage_timeline")}
+        assert names == want
+    assert r["ranking_config"]["dimensions"] == ["need_offer", "b1_b8"]
+    assert r["profile_id"] == "yunlin-v1-phase1-r2" and r["effective_at"] == "2026-12-14"
 
 
 # ── (d) 硬條件排除附原因 ─────────────────────────────────────────────
@@ -258,6 +261,7 @@ def test_write_record_and_replay():
     ex = [e for e in record["events"] if e["kind"] == "exclude"]
     assert ex[0]["target"] == "priv" and ex[0]["payload"]["reasons"] == ["非公開"]
     dims = {(j["target"], j["dimension"]) for j in record["judgements"]}
-    assert dims == {(t, d) for t in ("one1", "none", "bi") for d in ("need_offer", "b1_b8")}
+    assert dims == {(t, d) for t in ("one1", "none", "bi")
+                    for d in ("need_offer", "b1_b8", "topic", "feasibility", "cross_border_cost", "stage_timeline")}
     assert rec.recorded_ranking(record) == r["order"]
     assert rec.replay_ranking(record) == r["order"] == ["bi", "one1", "none"]

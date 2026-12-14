@@ -22,6 +22,8 @@ ROLE_SYSTEM_ADMIN = "系統管理者"
 ADMIN_ROLES = frozenset({ROLE_SUPER_ADMIN, ROLE_SYSTEM_ADMIN})
 
 DIMENSIONS = ("need_offer", "b1_b8")
+# #300 四維：只記判斷與原文依據，不進排序與重播（重播仍只用上面兩維）
+JUDGEMENT_DIMENSIONS = DIMENSIONS + ("topic", "feasibility", "cross_border_cost", "stage_timeline")
 
 MIN_TARGETS = 2
 MAX_TARGETS = 4
@@ -156,7 +158,7 @@ async def add_judgement(
     evidence: Any = None,
 ) -> int:
     """新增一筆判斷（dimension ∈ need_offer / b1_b8；evidence＝原文依據）。"""
-    if dimension not in DIMENSIONS:
+    if dimension not in JUDGEMENT_DIMENSIONS:
         raise MatchingRecordError(f"未知維度：{dimension}")
     if not verdict:
         raise MatchingRecordError("verdict 必填")

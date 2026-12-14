@@ -196,12 +196,14 @@ def test_fabricated_quote_not_used():
 
 # ── (e) 四維標「未評估」 ─────────────────────────────────────────────
 
-def test_not_evaluated_dimensions():
+def test_four_dimensions_on_cards_not_unevaluated():
+    """#300：四維不再列「未評估」，改附「四個面向」（結論＋雙方原文，沒有分數）。"""
     _, cards, _ = run([T_ONE1, T_BI])
     for c in cards:
-        assert set(c["未評估"]) == set(NOT_EVAL)
-        assert all(v == "未評估" for v in c["未評估"].values())
-        assert "未評估" in cd.render(c)
+        assert c["未評估"] == {}
+        assert set(c["四個面向"]) == set(NOT_EVAL)
+        assert all(set(v) == {"結論", "發起方原文", "對象原文"} for v in c["四個面向"].values())
+        assert "四個面向" in cd.render(c) and "未評估" not in cd.render(c)
 
 
 # ── (f) LLM 只被呼叫 N 次 ───────────────────────────────────────────

@@ -59,7 +59,14 @@ const LONG_WHY = `依規則「雙向互補優先」（規則原文：${RULE_ORIG
   '對應原文——市場與通路：大庄社區原文「需要行銷通路協助販售農產品」，農產合作社原文「有通路可以協助販售」；' +
   '空間與場域：農產合作社原文「缺少舉辦市集的場地」，大庄社區原文「社區活動中心可以借用」。' +
   '排在第 1 名，依據規則「雙向互補優先」。';
-const NE = {'議題與目標對象': '未評估', '合作可執行性': '未評估', '跨國語境與成本': '未評估', '階段與時程': '未評估'};
+// #300：四維不再「未評估」，改附「四個面向」（結論＋雙方原文）
+const NE = {};
+const FOUR = {
+  '議題與目標對象': {'結論': '雙方都有依據', '發起方原文': ['服務在地小農'], '對象原文': ['照顧社區長者']},
+  '合作可執行性': {'結論': '只有一方有依據', '發起方原文': ['由 5 位志工執行'], '對象原文': []},
+  '跨國語境與成本': {'結論': '雙方都沒有依據', '發起方原文': [], '對象原文': []},
+  '階段與時程': {'結論': '只有一方有依據', '發起方原文': [], '對象原文': ['預計 2027 年擴大']},
+};
 const COMPLEMENT = '大庄社區需要的市場與通路，農產合作社能提供；農產合作社需要的空間與場域，大庄社區能提供。之後可再擴大到觀光導覽。';
 const full = {
   rank: 1, target: 'b', name: names.b,
@@ -69,7 +76,7 @@ const full = {
     '建議合作': '先在社區活動中心辦一場小型農產市集，由合作社負責銷售。',
     '待確認': '活動中心週末是否可借用？', '風險': '雙方人力都有限，時程可能不同步。',
   },
-  '未評估': NE,
+  '未評估': NE, '四個面向': FOUR,
   '原文段落': [{'計畫': names.a, '段落': 1, '原文': '需要行銷通路協助販售農產品'},
                {'計畫': names.b, '段落': 2, '原文': '有通路可以協助販售'}],
   '合作起步草案': null,
@@ -303,6 +310,17 @@ const HELPERS = () => {
     assert.deepEqual(dlgBad, []);
     await dialog.getByRole('button', {name: '取消'}).click();
     ok(await page.evaluate(() => !events.some(e => e.action === 'invite')), 'invite still needs the confirmation dialog (dark text on white)');
+
+    // #300 四個面向：預設收合、展開看到結論與雙方原文；不再出現「這次沒有評估」小字；沒有分數
+    const four = cardB.locator('[data-four-dimensions]');
+    ok(await four.count() === 1 && !(await four.evaluate(d => d.open)), '#300 four aspects block present and collapsed by default');
+    await four.locator('summary').click();
+    const fourText = await four.innerText();
+    ok(fourText.includes('四個面向（只列原文依據，不評分）') && fourText.includes('雙方都有寫到') && fourText.includes('只有一方寫到')
+       && fourText.includes('雙方都沒寫到') && fourText.includes('「服務在地小農」') && fourText.includes('對象：（沒寫到）'),
+       `#300 four aspects show verdicts and both sides' quotes: ${fourText.replace(/\n/g, ' / ').slice(0, 160)}`);
+    ok(!/[0-9]+\s*(分|%|％)/.test(fourText), '#300 no scores or percentages');
+    ok(await cardB.locator('[data-not-evaluated]').count() === 0, '#300 no "not evaluated" note when nothing is unevaluated');
 
     assert.deepEqual(errors, []);
     console.log(`checks ${checks}`);

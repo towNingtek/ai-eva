@@ -203,8 +203,8 @@ def test_judgement_produces_cards_once(env):
             assert c["fields"][cards.F_WHY].strip()
             text = json.dumps(c, ensure_ascii=False)
             assert not B_CODE.search(text), text
-            # 其餘四維標「未評估」
-            assert len(c["未評估"]) == 4 and set(c["未評估"].values()) == {cards.NOT_EVALUATED}
+            # #300：四維改附「四個面向」（結論＋雙方原文），不再標「未評估」
+            assert c["未評估"] == {} and len(c["四個面向"]) == 4
             # 為何推薦引用的原文指到切段（#199）
             assert c["原文段落"], c
             for q in c["原文段落"]:

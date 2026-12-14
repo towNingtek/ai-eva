@@ -26,7 +26,10 @@ CMS_NOTE = {
     "partners": "合作雙方與角色", "resources": "資源投入", "timeline": "時程與里程碑",
 }
 SIDE = {"initiator": "發起方", "invitee": "受邀方", "other": "其他"}
-DIM = {"need_offer": "需要／能提供", "b1_b8": "B1–B8 能力"}
+DIM = {"need_offer": "需要／能提供", "b1_b8": "B1–B8 能力",
+       # #300 四維（只記依據在哪一邊，沒有分數）
+       "topic": "議題與目標對象", "feasibility": "合作可執行性", "cross_border_cost": "跨國語境與成本",
+       "stage_timeline": "階段與時程"}
 
 
 def _j(v: Any) -> Any:
@@ -81,6 +84,10 @@ def build(record: Mapping, cms: Optional[Mapping[int, Mapping]] = None,
     for j in judg:
         ev = _j(j.get("evidence")) or {}
         quotes = []
+        if isinstance(ev, Mapping) and ("a_evidence" in ev or "target_evidence" in ev):
+            qa, qt = (ev.get("a_evidence") or [""])[:1], (ev.get("target_evidence") or [""])[:1]
+            if qa[0] or qt[0]:
+                quotes.append(f"發起方「{qa[0] or '—'}」／對象「{qt[0] or '—'}」")
         if isinstance(ev, Mapping):
             for side in ("a_needs_target_offers", "target_needs_a_offers"):
                 for x in ev.get(side) or []:
