@@ -366,7 +366,8 @@
     const checks = [];
     const start = button(T.start, () => {
       const targets = checks.filter(c => c.checked).map(c => c.value);
-      draft = null;
+      // 不清掉 draft：伺服器若拒絕（例如 #294 關卡），使用者的 A 與勾選要保留；真的開始後任務狀態變了，draft 自然不再適用
+      draft = {task: s.task_id, a: a.value, targets};
       submit('select', {a: a.value, targets});
     }, {'data-match-start': ''});
     const sync = () => {

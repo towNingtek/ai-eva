@@ -126,6 +126,25 @@ const OWNER = {...FULL, complete: false, gate: {blocked: true, reasons: ['owner'
     for (const t of ['p-b', 'p-c']) await panel.locator(`[data-match-target="${t}"]`).check();
     ok(await panel.locator('[data-match-start]').isDisabled(), 'owner incomplete: start is disabled');
     ok((await box.locator('[data-match-gate]').textContent()).includes('負責人帳號不齊全'), 'owner incomplete: explains why');
+    // 按了開始但被伺服器拒絕（錯誤訊息）→ 勾選要保留
+    await push({...sel({readiness: LOW}), task_id: 'task-g6'});
+    await panel.locator('[data-match-a]').selectOption('low-a');
+    for (const t of ['p-b', 'p-c']) await panel.locator(`[data-match-target="${t}"]`).check();
+    await panel.locator('[data-match-start]').click();
+    await waitAction('select', 2);
+    await push({...sel({readiness: LOW, error: '你的專案還沒寫「需要什麼」'}), task_id: 'task-g6'});
+    await panel.locator('.mt-error').waitFor();
+    ok(await panel.locator('[data-match-target="p-b"]').isChecked() && await panel.locator('[data-match-target="p-c"]').isChecked(),
+      'after the server rejects start, the ticked targets are kept');
+    // 先勾好對象、被擋 → 補答並寫回後準備度更新為通過 → 開始鈕要變成可以按（不必重新勾選）
+    await push({...sel({readiness: NONEED}), task_id: 'task-g5'});
+    await panel.locator('[data-match-a]').selectOption('low-a');
+    await box.locator('[data-match-gate]').waitFor();
+    for (const t of ['p-b', 'p-c']) await panel.locator(`[data-match-target="${t}"]`).check();
+    ok(await panel.locator('[data-match-start]').isDisabled(), 'before writeback: start disabled');
+    await push({...sel({readiness: {...LOW, rechecked: true}}), task_id: 'task-g5'});
+    await box.locator('[data-match-ready-msg]').waitFor();
+    ok(!(await panel.locator('[data-match-start]').isDisabled()), 'after the re-check passes: start becomes enabled with the ticked targets');
     // 被擋時答完或「先停在這」→ 仍可再按「回答幾個問題」，且不出現「下一步：勾選對象」
     await push({...sel({readiness: NONEED}), task_id: 'task-g4'});
     await panel.locator('[data-match-a]').selectOption('low-a');
