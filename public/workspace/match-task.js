@@ -546,7 +546,13 @@
         if (msg) box.append(node('p', msg, {'data-match-ready-undone': undone[k]}));
       }
       if (r.rechecking) box.append(node('p', R.rechecking, {class: 'mt-note', 'data-match-ready-rechecking': ''}));
-      if (ready.mode === 'done' || ready.mode === 'stopped') {
+      if ((ready.mode === 'done' || ready.mode === 'stopped') && (r.gate || {}).blocked && qs.length && !r.rechecking) {
+        // #294：還被擋（例如答了但沒同意補進計畫理念）→ 不提示「下一步勾對象」，讓使用者可以再回答一次
+        const again = node('div', null, {class: 'mt-ready-row'});
+        again.append(button(tx.ask, () => { ready.mode = 'ask'; ready.step = 0; ready.picked = null; ready.pointed = false; redo(); },
+          {'data-match-ready-ask': ''}));
+        box.append(again);
+      } else if (ready.mode === 'done' || ready.mode === 'stopped') {
         box.append(node('p', R.nextStep, {class: 'mt-ready-q', 'data-match-ready-next': ''}));
         if (!ready.pointed) {
           ready.pointed = true;

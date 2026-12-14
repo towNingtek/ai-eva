@@ -126,6 +126,13 @@ const OWNER = {...FULL, complete: false, gate: {blocked: true, reasons: ['owner'
     for (const t of ['p-b', 'p-c']) await panel.locator(`[data-match-target="${t}"]`).check();
     ok(await panel.locator('[data-match-start]').isDisabled(), 'owner incomplete: start is disabled');
     ok((await box.locator('[data-match-gate]').textContent()).includes('負責人帳號不齊全'), 'owner incomplete: explains why');
+    // 被擋時答完或「先停在這」→ 仍可再按「回答幾個問題」，且不出現「下一步：勾選對象」
+    await push({...sel({readiness: NONEED}), task_id: 'task-g4'});
+    await panel.locator('[data-match-a]').selectOption('low-a');
+    await box.locator('[data-match-ready-ask]').click();
+    await box.locator('[data-match-ready-stop]').click();
+    ok(await box.locator('[data-match-ready-ask]').isVisible(), 'still blocked after stopping: the questions can be reopened');
+    ok(await box.locator('[data-match-ready-next]').count() === 0, 'still blocked: no misleading "next step: pick targets"');
     // 準備度還沒回來（檢查中）→ 也不能開始
     await push({...sel({readiness: {a: 'full-a', state: 'checking'}}), task_id: 'task-g3'});
     await panel.locator('[data-match-a]').selectOption('full-a');
