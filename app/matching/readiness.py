@@ -1,4 +1,11 @@
-"""媒合準備度（ai-eva EPIC #176 / #238）：選好 A 的當下先看資料夠不夠，不夠就多問，**永不擋開始**。
+"""媒合準備度（ai-eva EPIC #176 / #238；MVP 1.5 紅框 1、2：#294、#295）：選好 A 的當下先看資料夠不夠。
+
+2026-12-14 yillkid（照 MVP 原文「不足 → 補問 → 回到判斷」）：
+- 發起方的「需要」或「能提供」**沒有依據**（missing）時**不能開始**，要先回答補問並**同意寫回**計畫理念，
+  重判後才放行；只是「不夠具體」（vague）提醒不擋。
+- 「負責人齊全」＝擁有者帳號有效、屬於本站、有 email（CMS list_match_initiable_projects 的 owner_ok）；不齊全不能開始。
+- 補問 3–5 題（依不足項目），新增第 5 題「議題與服務對象」。只擋發起方，比較對象不擋。
+（以下為原說明）
 
 - 四項：你能提供什麼（offer）、你需要什麼（need）、規模與時間（scale）、想怎麼合作（collab）。
 - 狀態 ok（✅ 足夠）／vague（⚠ 不夠具體）／missing（？ 還沒寫），由既有的能力判斷結果
@@ -14,12 +21,18 @@ from typing import Any, Awaitable, Callable, Mapping, Optional
 from app.matching import i18n as mi
 from app.matching import pair
 
-ITEMS = ("offer", "need", "scale", "collab")
+ITEMS = ("offer", "need", "scale", "collab", "issue")
 OK, VAGUE, MISSING = "ok", "vague", "missing"
 STATES = (OK, VAGUE, MISSING)
 ICONS = {OK: "✅", VAGUE: "⚠", MISSING: "？"}
-MAX_QUESTIONS = 3
-ASK_ORDER = ("need", "offer", "scale", "collab")   # 補問先問最影響媒合的
+MAX_QUESTIONS = 5                                       # 原文「3–5 題」（#295）
+ASK_ORDER = ("need", "offer", "scale", "collab", "issue")   # 補問先問最影響媒合的
+GATE_ITEMS = ("need", "offer")                          # 沒有依據就不能開始（#294 K1）
+
+# 議題與服務對象（六大核心 ③ 議題目標）
+_ISSUE = re.compile(r"議題|問題|困境|挑戰|解決|改善|服務對象|對象|族群|居民|長者|高齡|青年|兒童|學童|婦女|弱勢|身心障礙|"
+                    r"新住民|農民|小農|社區|偏鄉|部落|SDG|永續發展|環境|生態|減碳|淨零"
+                    r"|\b(?:issue|problem|challenge|beneficiar\w*|community|elderly|youth|SDGs?)\b", re.I)
 
 # 原文裡「需要」有細節的線索（說清楚缺什麼、找什麼）
 _NEED_DETAIL = re.compile(r"需要|缺乏|缺少|欠缺|尋找|徵求|招募|希望(?:找|有|能有)|期待(?:找|有)|looking for|we need|seeking",
@@ -131,14 +144,17 @@ def assess(judged: Mapping | None, philosophy: str = "") -> dict:
     if needs:
         hit["need"] = _evidence_pos(judged, needs, text) or (
             (need_detail.start(), len(need_detail.group(0))) if need_detail else None)
-    m_scale, m_collab = _SCALE.search(scan), _COLLAB.search(scan)
+    m_scale, m_collab, m_issue = _SCALE.search(scan), _COLLAB.search(scan), _ISSUE.search(scan)
     scale = OK if m_scale else MISSING
     collab = OK if m_collab else MISSING
+    issue = OK if m_issue else MISSING
+    if m_issue:
+        hit["issue"] = (m_issue.start(), len(m_issue.group(0)))
     if m_scale:
         hit["scale"] = (m_scale.start(), len(m_scale.group(0)))
     if m_collab:
         hit["collab"] = (m_collab.start(), len(m_collab.group(0)))
-    states = {"offer": offer, "need": need, "scale": scale, "collab": collab}
+    states = {"offer": offer, "need": need, "scale": scale, "collab": collab, "issue": issue}
     items = []
     for k in ITEMS:
         item = {"key": k, "state": states[k]}
@@ -162,7 +178,7 @@ def question(key: str, lang: Any = None) -> dict:
 
 
 def questions(items, lang: Any = None) -> list[dict]:
-    """不足的項目 → 最多 3 題（每題 2–4 個選項）；全部足夠 → []。"""
+    """不足的項目 → 最多 5 題（每題 2–4 個選項；依不足項目，不湊數）；全部足夠 → []。"""
     weak = {i["key"] for i in items if i.get("state") != OK}
     return [question(k, lang) for k in ASK_ORDER if k in weak][:MAX_QUESTIONS]
 
@@ -172,11 +188,26 @@ def texts(lang: Any = None) -> dict:
     return {k: mi.msg(f"readiness.{k}", lang) for k in ("hint", "complete", "ask", "skip", "other", "stop", "consent")}
 
 
-def build(judged: Mapping | None, philosophy: str, *, a: str, lang: Any = None) -> dict:
-    """面板快照用的準備度：四項＋（不足時）補問題目。"""
+def gate(items, owner: Mapping | None = None) -> dict:
+    """能不能開始媒合（#294）：{"blocked": bool, "reasons": [...]}。
+
+    reasons：need_missing／offer_missing（沒有依據；要先補問並同意寫回）、owner（擁有者帳號不齊全，附 owner_issues）。
+    owner 為 None（CMS 沒給檢查結果，例如舊版 CMS）→ 不以負責人擋。"""
+    reasons = [f"{i['key']}_missing" for i in items if i.get("key") in GATE_ITEMS and i.get("state") == MISSING]
+    out = {"blocked": False, "reasons": reasons}
+    if owner is not None and not owner.get("owner_ok", True):
+        reasons.append("owner")
+        out["owner_issues"] = list(owner.get("owner_issues") or [])
+    out["blocked"] = bool(reasons)
+    return out
+
+
+def build(judged: Mapping | None, philosophy: str, *, a: str, lang: Any = None, owner: Mapping | None = None) -> dict:
+    """面板快照用的準備度：五項＋（不足時）補問題目＋能不能開始（gate）。"""
     res = assess(judged, philosophy)
-    return {"a": a, "state": "ready", "complete": res["complete"], "items": labels(res["items"], lang),
-            "questions": [] if res["complete"] else questions(res["items"], lang), "texts": texts(lang)}
+    g = gate(res["items"], owner)
+    return {"a": a, "state": "ready", "complete": res["complete"] and not g["blocked"], "items": labels(res["items"], lang),
+            "questions": [] if res["complete"] else questions(res["items"], lang), "texts": texts(lang), "gate": g}
 
 
 def writeback_text(key: str, answer: str) -> str:

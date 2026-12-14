@@ -113,6 +113,9 @@ def test_select_a_outside_initiable_is_rejected(env):
     assert after["status"] == "select" and after["error"]
     assert after["a"] is None
     assert task._validate(t, "p3", ["p1", "p2"])
+    # #294：可發起的 A 也要先有準備度結果且通過關卡才能開始
+    assert task._validate(t, "p1", ["p2", "p3"]) == "正在檢查你的專案資料夠不夠，完成後才能開始媒合"
+    t["readiness"] = {"a": "p1", "state": "ready", "gate": {"blocked": False, "reasons": []}}
     assert task._validate(t, "p1", ["p2", "p3"]) is None
     assert task._validate(t, "p1", ["p3", "p4"]) is None
 

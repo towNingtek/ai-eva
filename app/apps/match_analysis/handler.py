@@ -218,6 +218,10 @@ async def list_initiable(runtime) -> list[dict] | None:
         if isinstance(uuid, str) and uuid and uuid not in out:
             name = plain(item.get("name")) if isinstance(item, dict) else ""
             out[uuid] = {"uuid": uuid, "name": name}
+            # #294：擁有者帳號檢查（CMS 有給才帶；舊版 CMS 沒有這兩個欄位 → 不以負責人擋）
+            if isinstance(item, dict) and "owner_ok" in item:
+                out[uuid]["owner"] = {"owner_ok": bool(item.get("owner_ok")),
+                                      "owner_issues": [str(x) for x in item.get("owner_issues") or []]}
     return list(out.values())
 
 
