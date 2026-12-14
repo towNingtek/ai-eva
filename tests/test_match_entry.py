@@ -549,7 +549,7 @@ def test_resumed_readiness_rechecks_when_philosophy_changed(tenv, monkeypatch):
     task._READY_CACHE.clear()
     r3 = asyncio.run(again())
     assert len(calls) == 2
-    assert {i["key"]: i["state"] for i in r3["items"]} == {"offer": "missing", "need": "missing", "scale": "missing", "collab": "missing"}
+    assert {i["key"]: i["state"] for i in r3["items"]} == {"offer": "missing", "need": "missing", "scale": "missing", "collab": "missing", "issue": "missing"}
 
 
 def test_resumed_readiness_without_fingerprint_is_rechecked(tenv, monkeypatch):

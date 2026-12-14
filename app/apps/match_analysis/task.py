@@ -240,6 +240,7 @@ async def _list(path: Path, task: dict, runtime, preselect_a: str | None = None)
             # 沒有 manifest 的 runtime（離線測試替身，非 CMS 連線）沒有站別可言：清單全部可當 A。
             initiable = None
         first = [p["uuid"] for p in initiable or ()]
+        task["owners"] = {p["uuid"]: p["owner"] for p in initiable or () if p.get("owner")}   # #294 負責人檢查
         names = {p["uuid"]: p["name"] for p in initiable or () if p.get("name")}
         items = await handler.list_all(runtime)   # 自己的＋本站公開對象
         for p in items:
@@ -250,6 +251,8 @@ async def _list(path: Path, task: dict, runtime, preselect_a: str | None = None)
         order = {u: i for i, u in enumerate(wanted)}
         task["projects"] = [{"uuid": u, "name": names[u]} for u in wanted if u in names]
         task["initiable"] = first if initiable is not None else list(wanted)
+        # #294：接到真的 CMS（有可發起清單）才走準備度關卡；離線替身沒有準備度流程，不擋
+        task["gated"] = initiable is not None
         _preselect(task, preselect_a)
         missing = [u for u in wanted if u not in names]
         task["listing"] = bool(missing)
@@ -461,6 +464,12 @@ async def check_readiness(path: Path, task: dict, runtime, a, llm: Any = None) -
     _keep(asyncio.create_task(_readiness_worker(path, task["task_id"], runtime, a, llm, _lang())))
 
 
+def _owner_of(path: Path, a: str) -> dict | None:
+    """任務裡記下的 A 擁有者帳號檢查（CMS list_match_initiable_projects 給的；沒有 → None＝不擋）。"""
+    cur = _load(path) or {}
+    return (cur.get("owners") or {}).get(a)
+
+
 async def _readiness_worker(path: Path, task_id: str, runtime, a: str, llm: Any, lang: str) -> None:
     try:
         info = await handler.fetch_info(runtime, a)
@@ -469,7 +478,7 @@ async def _readiness_worker(path: Path, task_id: str, runtime, a: str, llm: Any,
         else:
             judged = await asyncio.to_thread(handler.judge_project, info,
                                              llm if llm is not None else handler._default_llm())
-            result = ready.build(judged, info.get("philosophy_text") or "", a=a, lang=lang)
+            result = ready.build(judged, info.get("philosophy_text") or "", a=a, lang=lang, owner=_owner_of(path, a))
             result["fp"] = _phil_fp(info.get("philosophy_text") or "")
             _READY_CACHE[(task_id, a)] = result
     except Exception:  # noqa: BLE001 —— 準備度失敗不影響媒合
@@ -528,7 +537,7 @@ async def _recheck_inner(path: Path, task_id: str, runtime, a: str, llm: Any) ->
             return
         judged = await asyncio.to_thread(handler.judge_project, info,
                                          llm if llm is not None else handler._default_llm())
-        fresh = ready.build(judged, info.get("philosophy_text") or "", a=a, lang=_lang())
+        fresh = ready.build(judged, info.get("philosophy_text") or "", a=a, lang=_lang(), owner=_owner_of(path, a))
         fresh["fp"] = _phil_fp(info.get("philosophy_text") or "")
     except Exception:  # noqa: BLE001 —— 重判失敗就維持原本的四項
         logger.exception("match task: 寫回後重判準備度失敗 %s", a)
@@ -613,6 +622,28 @@ async def _ready_undo(path: Path, task: dict, runtime, data: Mapping, llm: Any =
         await _recheck_readiness(path, cur["task_id"], runtime, a, llm)
 
 
+GATE_MSG = {"need_missing": "gate.need", "offer_missing": "gate.offer", "owner": "gate.owner"}
+
+
+def _gate_error(task: dict, a) -> str | None:
+    """MVP 1.5 紅框 1（#294）：伺服器端再擋一次——畫面被繞過時，資料不足或負責人不齊全照樣不能開始。
+
+    準備度還沒算出 A 的結果（或算的是別的 A、正在重判）→ 不能開始；準備度判斷出錯 → 不擋（不因系統故障卡死使用者）。
+    沒有 manifest 的離線替身（測試）沒有準備度流程 → 不擋。"""
+    from app.matching import i18n as mi
+    if not task.get("gated"):
+        return None
+    r = task.get("readiness") or {}
+    if r.get("a") == a and r.get("state") == "error":
+        return None
+    if r.get("a") != a or r.get("state") != "ready" or r.get("rechecking"):
+        return mi.msg("gate.unchecked", _lang())
+    g = r.get("gate") or {}
+    if not g.get("blocked"):
+        return None
+    return "；".join(mi.msg(GATE_MSG.get(x, "gate.unchecked"), _lang()) for x in g.get("reasons") or ["unchecked"])
+
+
 def _validate(task: dict, a, targets) -> str | None:
     ids = {p["uuid"] for p in task["projects"]}
     if not isinstance(a, str) or a not in ids:
@@ -620,6 +651,9 @@ def _validate(task: dict, a, targets) -> str | None:
     initiable = task.get("initiable")
     if initiable is not None and a not in initiable:
         return "這個專案不能在本站發起媒合（寄不出邀請），請改選清單中的專案 A。"
+    blocked = _gate_error(task, a)
+    if blocked:
+        return blocked
     if not isinstance(targets, list) or not all(isinstance(t, str) for t in targets):
         return "請勾選媒合對象。"
     if len(set(targets)) != len(targets) or a in targets or not set(targets) <= ids:

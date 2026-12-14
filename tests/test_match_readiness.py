@@ -36,7 +36,7 @@ def test_offer_ok_need_vague_scale_missing():
     assert s["need"] == ready.VAGUE               # NEED 只一類、原文沒細節 → ⚠
     assert s["scale"] == ready.MISSING            # 沒有規模／時間詞 → ？
     assert s["collab"] == ready.MISSING
-    assert [i["key"] for i in ready.assess(j, text)["items"]] == ["offer", "need", "scale", "collab"]
+    assert [i["key"] for i in ready.assess(j, text)["items"]] == ["offer", "need", "scale", "collab", "issue"]
     assert ready.assess(j, text)["complete"] is False
 
 
@@ -56,7 +56,7 @@ def test_need_detail_or_two_categories_is_enough():
     assert states(ready.assess(two, text2))["need"] == ready.OK         # 兩類
 
 
-COMPLETE_TEXT = "我們有閒置穀倉可以提供場地，需要行銷通路協助販售；預計一年辦 12 場市集，想和夥伴共同經營。"
+COMPLETE_TEXT = "我們有閒置穀倉可以提供場地，需要行銷通路協助販售；預計一年辦 12 場市集，想和夥伴共同經營，服務在地小農。"
 COMPLETE_RAW = {"B1": [{"quote": "閒置穀倉可以提供場地", "kind": "concrete"}],
                 "B7": [{"quote": "需要行銷通路協助販售", "kind": "aim"}]}
 
@@ -72,11 +72,12 @@ def test_complete_data_all_ok_and_no_questions():
 
 # ── (b) 最多 3 題、每題 2–4 選項 ──────────────────────────────────
 
-def test_at_most_three_questions_with_two_to_four_options():
-    items = ready.assess(capability.judge("", {}), "")["items"]       # 四項都不足
+def test_at_most_five_questions_with_two_to_four_options():
+    """#295：原文「3–5 題」；五項都不足 → 5 題（上限 5）。"""
+    items = ready.assess(capability.judge("", {}), "")["items"]       # 五項都不足
     for lang in LANGS:
         qs = ready.questions(items, lang)
-        assert 1 <= len(qs) <= ready.MAX_QUESTIONS == 3
+        assert len(qs) == ready.MAX_QUESTIONS == 5
         assert len({q["key"] for q in qs}) == len(qs)
         for q in qs:
             assert q["text"].strip()
@@ -248,9 +249,9 @@ def test_readiness_snapshot_for_low_data_a(env):
         r = task._load(env.path)["readiness"]
         assert r["state"] == "ready" and r["a"] == "a" and r["complete"] is False
         assert {i["key"]: i["state"] for i in r["items"]} == {"offer": "ok", "need": "vague",
-                                                              "scale": "missing", "collab": "missing"}
-        assert [i["icon"] for i in r["items"]] == ["✅", "⚠", "？", "？"]
-        assert 1 <= len(r["questions"]) <= 3
+                                                              "scale": "missing", "collab": "missing", "issue": "missing"}
+        assert [i["icon"] for i in r["items"]] == ["✅", "⚠", "？", "？", "？"]
+        assert 1 <= len(r["questions"]) <= 5   # #295：3–5 題
         assert r["texts"]["hint"] == "資料不夠也可以直接媒合；補完推薦會更準"
         assert env.pushes[-1]["matchTask"]["readiness"] == r
         # 完整的案：只有一行「可以開始」、沒有題目

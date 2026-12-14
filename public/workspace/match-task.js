@@ -22,7 +22,8 @@
       status: {CLARIFY_FIRST: '可以聯絡・建議先確認', EXPLORE: '值得聊聊', ELIGIBLE: '目前沒有明顯關係', RECOMMEND: '推薦', EXCLUDED: '不在範圍'},
       ready: {title: '媒合準備度', checking: '正在看 A 的資料夠不夠…', icons: {ok: '✅', vague: '⚠', missing: '？'},
         state: {ok: '足夠', vague: '不夠具體', missing: '還沒寫'},
-        items: {offer: '你能提供什麼', need: '你需要什麼', scale: '規模與時間', collab: '想怎麼合作'},
+        items: {offer: '你能提供什麼', need: '你需要什麼', scale: '規模與時間', collab: '想怎麼合作', issue: '想解決的議題與服務對象'},
+        gateMissing: '因為資料不足，要先回答小雞的問題並同意補進計畫理念，才能開始媒合', gateOwner: '負責人帳號不齊全（帳號停用、不屬於本站或沒有 email），請先請管理者處理', gateChecking: '正在確認能不能開始…', hintOk: '資料足夠的部分可以直接開始；補完推薦會更準',
         hint: '資料不夠也可以直接媒合；補完推薦會更準', complete: '資料完整，可以開始',
         ask: '回答幾個問題（約 2 分鐘）', skip: '先直接媒合', other: '其他（自己寫）', stop: '先停在這',
         consent: '要不要把這段附加到你的計畫理念？（會寫進專案的計畫理念欄位；原本的文字保留不動）', yes: '要，補進去', no: '不用', send: '送出',
@@ -65,7 +66,8 @@
         RECOMMEND: 'Recommended', EXCLUDED: 'Out of scope'},
       ready: {title: 'Matching readiness', checking: 'Checking whether A has enough details…', icons: {ok: '✅', vague: '⚠', missing: '？'},
         state: {ok: 'Enough', vague: 'Not specific enough', missing: 'Not written yet'},
-        items: {offer: 'What you can offer', need: 'What you need', scale: 'Scale and timing', collab: 'How you want to collaborate'},
+        items: {offer: 'What you can offer', need: 'What you need', scale: 'Scale and timing', collab: 'How you want to collaborate', issue: 'Issues and who you serve'},
+        gateMissing: 'Some key details are missing: answer the questions and add the answers to the project description before you start', gateOwner: 'The account of the project owner is incomplete (inactive, on another site or without an email). Ask an administrator to fix it first', gateChecking: 'Checking whether you can start…', hintOk: 'You can start now; filling in the rest makes suggestions more accurate',
         hint: 'You can match right away even with missing details; filling them in makes suggestions more accurate',
         complete: 'Details are complete. You can start.',
         ask: 'Answer a few questions (about 2 minutes)', skip: 'Match right away', other: 'Other (write your own)', stop: 'Stop here for now',
@@ -110,7 +112,8 @@
       status: {CLARIFY_FIRST: '連絡してよい・先に確認を', EXPLORE: '話してみる価値あり', ELIGIBLE: '今のところ目立つ関係なし', RECOMMEND: 'おすすめ', EXCLUDED: '対象外'},
       ready: {title: 'マッチングの準備度', checking: 'A の情報が十分か確認しています…', icons: {ok: '✅', vague: '⚠', missing: '？'},
         state: {ok: '十分', vague: '具体性が足りない', missing: 'まだ書かれていない'},
-        items: {offer: '提供できること', need: '必要としていること', scale: '規模と時期', collab: 'どう協力したいか'},
+        items: {offer: '提供できること', need: '必要としていること', scale: '規模と時期', collab: 'どう協力したいか', issue: '取り組む課題と対象'},
+        gateMissing: '重要な情報が足りません。質問に答えて計画の説明に追加してから開始してください', gateOwner: '責任者アカウントが不完全です（停止中・別サイト・メール未登録）。先に管理者に対応を依頼してください', gateChecking: '開始できるか確認しています…', hintOk: 'このまま開始できます。残りを補うと提案がより正確になります',
         hint: '情報が足りなくてもそのままマッチングできます。補うと提案がより正確になります', complete: '情報はそろっています。開始できます',
         ask: 'いくつかの質問に答える（約 2 分）', skip: 'このままマッチングする', other: 'その他（自分で書く）', stop: 'ここでやめておく',
         consent: 'この内容を計画の理念に追記しますか？（プロジェクトの理念欄に保存されます。元の文章はそのまま残ります）', yes: 'はい、追記する', no: 'しない', send: '送信',
@@ -153,7 +156,8 @@
       status: {CLARIFY_FIRST: '연락해 볼 만함・먼저 확인', EXPLORE: '이야기해 볼 만함', ELIGIBLE: '아직 뚜렷한 관계 없음', RECOMMEND: '추천', EXCLUDED: '범위 밖'},
       ready: {title: '매칭 준비도', checking: 'A의 정보가 충분한지 확인하는 중…', icons: {ok: '✅', vague: '⚠', missing: '？'},
         state: {ok: '충분', vague: '구체적이지 않음', missing: '아직 작성되지 않음'},
-        items: {offer: '제공할 수 있는 것', need: '필요한 것', scale: '규모와 시기', collab: '원하는 협력 방식'},
+        items: {offer: '제공할 수 있는 것', need: '필요한 것', scale: '규모와 시기', collab: '원하는 협력 방식', issue: '해결하려는 과제와 대상'},
+        gateMissing: '핵심 정보가 부족합니다. 질문에 답하고 계획 설명에 추가한 뒤 시작해 주세요', gateOwner: '책임자 계정이 불완전합니다(비활성, 다른 사이트 소속 또는 이메일 없음). 먼저 관리자에게 요청해 주세요', gateChecking: '시작할 수 있는지 확인하는 중…', hintOk: '지금 시작할 수 있습니다. 나머지를 보완하면 추천이 더 정확해집니다',
         hint: '정보가 부족해도 바로 매칭할 수 있습니다. 보완하면 추천이 더 정확해집니다', complete: '정보가 충분합니다. 시작할 수 있습니다',
         ask: '몇 가지 질문에 답하기(약 2분)', skip: '바로 매칭하기', other: '기타(직접 작성)', stop: '여기서 멈추기',
         consent: '이 내용을 계획 이념에 추가할까요?(프로젝트 이념 칸에 저장되며, 원래 내용은 그대로 남습니다)', yes: '네, 추가하기', no: '아니요', send: '보내기',
@@ -373,7 +377,7 @@
         if (c.checked) n++;
       }
       for (const c of checks) if (!c.checked && n >= max) c.disabled = true;
-      start.disabled = !!pending || n < min || n > max;
+      start.disabled = !!pending || n < min || n > max || gateBlocked(s, a.value);
       hint.textContent = T.picked(n);
     };
     // #234 清單上方的搜尋框：依名稱過濾（不分大小寫）；勾選狀態不受過濾影響。
@@ -432,6 +436,16 @@
   }
 
   // #238 媒合準備度：四項（✅／⚠／？）；不足時給兩個選擇，補問一次一題（最多 3 題）。永遠不擋「開始媒合」。
+  // MVP 1.5 紅框 1（#294）：A 的準備度還沒出來、正在重判，或關卡擋下 → 不能開始（伺服器也會再擋一次）
+  function gateBlocked(s, aId) {
+    if (!s.gated) return false;
+    const r = s.readiness;
+    if (!aId || !r || r.a !== aId) return true;
+    if (r.state === 'error') return false;
+    if (r.state !== 'ready' || r.rechecking) return true;
+    return !!(r.gate && r.gate.blocked);
+  }
+
   function renderReady(box, s, aId, targetsEl) {
     box.replaceChildren();
     const R = T.ready;
@@ -459,17 +473,21 @@
       }
       list.append(li);
     }
-    box.append(list, node('p', tx.hint, {class: 'mt-note', 'data-match-ready-msg': ''}));
-    const qs = (Array.isArray(r.questions) ? r.questions : []).slice(0, 3);
+    // 關卡（#294）：被擋時明講原因；沒被擋時提示可以直接開始
+    const g = r.gate || {};
+    const why = [];
+    if ((g.reasons || []).some(x => x.endsWith('_missing'))) why.push(tx.gateMissing);
+    if ((g.reasons || []).includes('owner')) why.push(tx.gateOwner);
+    box.append(list, why.length
+      ? node('p', why.join(' '), {class: 'mt-note mt-gate', role: 'alert', 'data-match-gate': (g.reasons || []).join(' ')})
+      : node('p', tx.hintOk, {class: 'mt-note', 'data-match-ready-msg': ''}));
+    const qs = (Array.isArray(r.questions) ? r.questions : []).slice(0, 5);   // #295：3–5 題
     const stop = () => button(tx.stop, () => { ready.mode = 'stopped'; redo(); }, {'data-match-ready-stop': ''});
     if (ready.mode === 'panel') {
       const row = node('div', null, {class: 'mt-ready-row'});
       if (qs.length) row.append(button(tx.ask, () => { ready.mode = 'ask'; ready.step = 0; ready.picked = null; redo(); },
         {'data-match-ready-ask': ''}));
-      row.append(button(tx.skip, () => {
-        ready.mode = 'skip'; redo();
-        targetsEl.querySelector('input:not([disabled])')?.focus();
-      }, {'data-match-ready-skip': ''}));
+      // MVP 1.5 紅框 1（#294）：拿掉「直接開始」——資料不足時一定先回答補問（yillkid 2026-12-14）
       box.append(row);
       return;
     }
