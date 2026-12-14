@@ -318,6 +318,25 @@ def _declared_params(runtime, endpoint: str):
         return None
 
 
+def invite_id_of(res: Mapping | None) -> Optional[int]:
+    """CMS /matching/invite 回應裡的邀請 id（#313：記進媒合紀錄，讓之後 CMS 的回覆、確認、草稿紀錄串得起來）。
+
+    回應形狀 {"status":"ok","result":{"data":{"record":{…},"invite":{"id":N,…}}}}；拿不到就回 None（不猜）。"""
+    if not isinstance(res, Mapping):
+        return None
+    inner = res.get("result")
+    data = inner.get("data", inner) if isinstance(inner, Mapping) else None
+    inv = data.get("invite") if isinstance(data, Mapping) else None
+    iid = inv.get("id") if isinstance(inv, Mapping) else None
+    if isinstance(iid, bool):
+        return None
+    if isinstance(iid, int):
+        return iid
+    if isinstance(iid, str) and iid.isdigit():
+        return int(iid)
+    return None
+
+
 async def _call(runtime, endpoint: str, args: dict) -> dict:
     try:
         res = await runtime.execute(tool_name(runtime, endpoint), args, confirmed=True)
