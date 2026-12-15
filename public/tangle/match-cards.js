@@ -199,6 +199,13 @@
     .live-match .mc-dialog>div{background:#fff;color:#1f2933;border-radius:10px;padding:14px 16px;max-width:380px}
     .live-match .mc-card{min-width:0;overflow-wrap:anywhere;word-break:break-word}
     .live-match .mc-card dd,.live-match .mc-card dt{min-width:0}
+    /* #300 四個面向：單欄（面向名稱、結論、雙方引文各佔整列），長引文不被擠進 6em 窄欄 */
+    .live-match .mc-card .mc-four{order:4}
+    .live-match .mc-card .mc-four summary{cursor:pointer;color:#3d4a5a}
+    .live-match .mc-card .mc-four dl{display:block;margin:4px 0 0}
+    .live-match .mc-card .mc-four dt{margin-top:8px;font-weight:600;color:#3d4a5a}
+    .live-match .mc-card .mc-four dd{margin:2px 0 0;padding-left:0;line-height:1.6}
+    .live-match .mc-card .mc-four dd.mc-four-quote{padding-left:1em;color:#1f2933}
     /* #234 手機（≤ 760）：「標籤｜內容」改上下排、任何文字都折行不超出卡片；卡片與確認框按鈕 ≥ 44×44。 */
     @media(max-width:760px){
       .live-match .mc-cards{min-width:0;max-width:100%}

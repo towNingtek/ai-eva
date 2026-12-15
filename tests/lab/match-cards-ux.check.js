@@ -62,7 +62,10 @@ const LONG_WHY = `依規則「雙向互補優先」（規則原文：${RULE_ORIG
 // #300：四維不再「未評估」，改附「四個面向」（結論＋雙方原文）
 const NE = {};
 const FOUR = {
-  '議題與目標對象': {'結論': '雙方都有依據', '發起方原文': ['服務在地小農'], '對象原文': ['照顧社區長者']},
+  // 長引文（實站曾被擠成 6em 窄欄）：兩邊都要能在卡片全寬內閱讀
+  '議題與目標對象': {'結論': '雙方都有依據',
+    '發起方原文': ['服務在地小農', '推動「以竹代塑」的產業型地方創生模式，回應減塑、減碳與循環經濟等全球永續趨勢，協助企業與產業夥伴進行材料配方優化、製程效率提升'],
+    '對象原文': ['照顧社區長者', '解決抗生素殘留、環境污染與抗藥性問題，協助國內外夥伴建立永續養殖示範場']},
   '合作可執行性': {'結論': '只有一方有依據', '發起方原文': ['由 5 位志工執行'], '對象原文': []},
   '跨國語境與成本': {'結論': '雙方都沒有依據', '發起方原文': [], '對象原文': []},
   '階段與時程': {'結論': '只有一方有依據', '發起方原文': [], '對象原文': ['預計 2027 年擴大']},
@@ -320,6 +323,15 @@ const HELPERS = () => {
        && fourText.includes('雙方都沒寫到') && fourText.includes('「服務在地小農」') && fourText.includes('對象：（沒寫到）'),
        `#300 four aspects show verdicts and both sides' quotes: ${fourText.replace(/\n/g, ' / ').slice(0, 160)}`);
     ok(!/[0-9]+\s*(分|%|％)/.test(fourText), '#300 no scores or percentages');
+    // 單欄：每一列（名稱、結論、雙方引文）都和區塊同寬附近，發起方長引文不被擠成窄欄
+    const widths = await four.evaluate(d => {
+      const W = d.getBoundingClientRect().width;
+      return {W, rows: [...d.querySelectorAll('dl > *')].map(x => ({t: x.textContent.slice(0, 12), w: x.getBoundingClientRect().width, h: x.getBoundingClientRect().height}))};
+    });
+    const narrow = widths.rows.filter(r => r.w < widths.W * 0.8);
+    ok(narrow.length === 0, `#300 single column: every row ≥ 80% of the block width (block ${Math.round(widths.W)}px; narrow: ${JSON.stringify(narrow.slice(0, 3))})`);
+    const initLong = widths.rows.find(r => r.t.startsWith('發起方：「服務在地'));
+    ok(initLong && initLong.h < 120, `#300 long initiator quote stays readable (height ${initLong && Math.round(initLong.h)}px)`);
     ok(await cardB.locator('[data-not-evaluated]').count() === 0, '#300 no "not evaluated" note when nothing is unevaluated');
 
     assert.deepEqual(errors, []);
