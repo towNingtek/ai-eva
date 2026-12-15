@@ -440,6 +440,19 @@ def _other_relation_basis(result_entry: Mapping, a: Mapping, t: Mapping, names: 
     return out
 
 
+def four_dimensions(result_entry: Mapping) -> dict:
+    """#300 四維：{名稱: {結論, 發起方原文, 對象原文}}（結論只說依據在哪一邊，沒有分數）。"""
+    from app.matching import dimensions as four
+    dims = result_entry.get("dimensions") or {}
+    out = {}
+    for k in four.KEYS:
+        d = dims.get(k)
+        if d:
+            out[d.get("name") or four.DIMENSIONS[k][0]] = {"結論": d["verdict"], "發起方原文": list(d.get("a_evidence") or []),
+                                                          "對象原文": list(d.get("target_evidence") or [])}
+    return out
+
+
 def _context(result_entry: Mapping, a: Mapping, t: Mapping, fields: Mapping, why: Mapping,
              not_evaluated: Mapping, names: Mapping | None = None) -> dict:
     """給 LLM 的內容：已白話化、不含代號。"""
@@ -449,6 +462,7 @@ def _context(result_entry: Mapping, a: Mapping, t: Mapping, fields: Mapping, why
         "推薦依據": why,
         "程式整理": dict(fields),
         "未評估面向": [v.get("name", k) for k, v in not_evaluated.items()],
+        "四個面向": four_dimensions(result_entry),
     }
     other = _other_relation_basis(result_entry, a, t, names or {})
     if other:
@@ -545,6 +559,7 @@ def build_cards(
             "推薦依據": why,
             "未評估": {mi.tr(v.get("name", k), lang): mi.msg("not_evaluated", lang)
                      for k, v in not_evaluated.items()},
+            "四個面向": four_dimensions(res),
             "合作起步草案": _next_steps(lang),
             "llm": used_llm,
         }
@@ -567,6 +582,9 @@ def render(card: Mapping, lang: Any = None) -> str:
     if card.get("未評估"):
         lines.append(mi.msg("card.field", lang, label=mi.field_label("未評估", lang), value=mi.join(
             [mi.msg("card.kv", lang, k=k, v=v) for k, v in card["未評估"].items()], lang)))
+    if card.get("四個面向"):   # #300：只列結論（依據在哪一邊），原文在面板「四個面向」展開看
+        lines.append(mi.msg("card.field", lang, label=mi.field_label("四個面向", lang), value=mi.join(
+            [mi.msg("card.kv", lang, k=mi.tr(k, lang), v=mi.tr(v["結論"], lang)) for k, v in card["四個面向"].items()], lang)))
     draft = card["合作起步草案"]
     lines.append(mi.msg("card.field", lang, label=mi.field_label("合作起步草案", lang),
                         value=mi.msg("card.draft", lang, label=draft["說明"])

@@ -1,11 +1,13 @@
-# 媒合引擎排序設定（ai-eva #200，MVP 步驟 7，第一期兩維）
+# 媒合引擎排序設定（ai-eva #200，MVP 步驟 7；#300 起六維都判斷，排序仍只依兩維）
 #
 # RD 維護，不開後台。改規則或權重時：換 profile_id、改 effective_at，舊結果靠媒合紀錄
 # （#198 matching.runs.ranking_config 快照）重播。
 # 第一期只算兩維（yillkid 2026-11-23：先做兩維）；各維度分開輸出，不合成單一總分。
+# r2（#300，Lani 2026-12-14 電話核准）：議題與目標對象、合作可執行性、跨國語境與成本、階段與時程
+#   四維也由 LLM 找原文依據並各自呈現；**不加權重、不設數字門檻、不進排序**（ranking_rules 與 r1 相同）。
 
-profile_id: yunlin-v1-phase1-r1
-effective_at: "2026-11-23"
+profile_id: yunlin-v1-phase1-r2
+effective_at: "2026-12-14"
 standard: standard_yunlin_v1.yaml
 
 # 指定對象數（A × 2–4 個）
@@ -22,15 +24,26 @@ dimensions:
     name: B1–B8 能力互補
     原文: 一方 NEED，另一方 OFFER（或 BOTH），同一類能力 → 互補（Primary Bridge 候選）
 
-# 其他四維第一期一律輸出「未評估」（媒合標準 out_of_scope.not_used）
+  # #300 四維：只呈現原文依據（依據在哪一邊），不進排序、不加權重
+  topic:
+    name: 議題與目標對象
+    原文: 要解決的議題、服務對象（MVP 規劃〈六大核心〉③；輔助欄位 SDGs）
+  feasibility:
+    name: 合作可執行性
+    原文: 團隊、資源、可投入的合作方式（MVP 規劃〈六大核心〉④；輔助欄位 主辦單位、預算）
+  cross_border_cost:
+    name: 跨國語境與成本
+    原文: 所在國家、語言、跨國合作條件（MVP 規劃〈六大核心〉⑤；輔助欄位 所在區域）
+  stage_timeline:
+    name: 階段與時程
+    原文: 目前階段、預計時程（MVP 規劃〈六大核心〉⑥；輔助欄位 執行期間）
+
+# 未評估的維度：r2 起無（四維已判斷）。預設權重 25/20/15/15/10/15 仍不套用（2026-11-15 定案 Q2；
+# Lani 2026-12-14：這次不加任何新的權重或數字門檻）。
 not_evaluated:
   label: 未評估
-  dimensions:
-    topic: 議題與目標對象
-    feasibility: 合作可執行性
-    cross_border_cost: 跨國語境與成本
-    stage_timeline: 階段與時程
-  原文: 計畫書理念文字不足以判斷；預設權重 25/20/15/15/10/15 先不套用（2026-11-15 定案 Q2）
+  dimensions: {}
+  原文: 預設權重 25/20/15/15/10/15 不套用；四維只呈現原文依據，不加權重、不進排序
 
 # 硬條件：任一不符就排除並記原因（寫入媒合紀錄 exclude 事件）
 # （對象重複或包含 A 本身是輸入錯誤，engine 直接拒絕，不在這裡）

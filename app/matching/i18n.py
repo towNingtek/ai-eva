@@ -89,6 +89,10 @@ TEXT: dict[str, dict[str, str]] = {
     "雙向互補": {"en": "two-way complement", "ja": "おたがいに補いあえる", "ko": "양방향 보완"},
     "單向互補": {"en": "one-way complement", "ja": "片方だけ補いあえる", "ko": "단방향 보완"},
     "無互補": {"en": "no complement", "ja": "補いあいなし", "ko": "보완 없음"},
+    # #300 四維結論（依據在哪一邊）
+    "雙方都有依據": {"en": "both mention it", "ja": "双方に記載あり", "ko": "양쪽 모두 언급"},
+    "只有一方有依據": {"en": "only one side mentions it", "ja": "片方だけに記載あり", "ko": "한쪽만 언급"},
+    "雙方都沒有依據": {"en": "neither mentions it", "ja": "双方とも記載なし", "ko": "양쪽 모두 언급 없음"},
     "成立": {"en": "met", "ja": "あてはまる", "ko": "충족"},
     # 第一期未評估的四維（ranking_profile / out_of_scope）
     "議題與目標對象": {"en": "Topics & target groups", "ja": "テーマと対象となる人たち", "ko": "의제와 대상"},
@@ -230,6 +234,8 @@ MSG: dict[str, dict[str, str]] = {
                    "ko": "제안 협력"},
     "field.待確認": {"zh": "待確認", "en": "To confirm", "ja": "確認すること", "ko": "확인할 사항"},
     "field.風險": {"zh": "風險", "en": "Risks", "ja": "リスク", "ko": "위험"},
+    "field.四個面向": {"zh": "四個面向（只列原文依據）", "en": "Four aspects (source quotes only)",
+                     "ja": "4 つの観点（原文の根拠のみ）", "ko": "네 가지 관점(원문 근거만)"},
     "field.未評估": {"zh": "未評估", "en": "Not evaluated", "ja": "まだ評価していない観点", "ko": "평가하지 않음"},
     "field.合作起步草案": {"zh": "合作起步草案", "en": "First steps (draft)", "ja": "協力のはじめの一歩（案）",
                      "ko": "협력 시작 초안"},
@@ -340,25 +346,25 @@ MSG: dict[str, dict[str, str]] = {
         "zh": "---\n"
               "**第一期聲明**：本分析只呈現規則與原文，**不推薦**合作對象、**不自動聯絡**任何一方；"
               "AI 不判斷合作意願，是否聯繫由人決定。\n"
-              "**未評估的四個維度**：{dims}（未評估不代表不適合）。\n"
+              "**議題與目標對象、合作可執行性、跨國語境與成本、階段與時程**：只列雙方原文依據，不評分、不影響排序。\n"
               "標示說明：{fact}計畫書原文　{infer}AI 判斷（未經 Owner 確認）　{suggest}下一步選項（由 Owner 決定）",
         "en": "---\n"
               "**Phase 1 notice**: This analysis only shows rules and original text. It does **not recommend** "
               "partners and does **not contact** anyone automatically; AI does not judge willingness to "
               "collaborate, and people decide whether to get in touch.\n"
-              "**Four dimensions not evaluated**: {dims} (not evaluated does not mean unsuitable).\n"
+              "**Issues and target groups, feasibility, cross-border context and cost, stage and timeline**: only the source quotes from both sides are listed; they are not scored and do not affect the ranking.\n"
               "Legend: {fact}original project text　{infer}AI judgment (not confirmed by the Owner)　"
               "{suggest}next-step options (the Owner decides)",
         "ja": "---\n"
               "**第一期のお知らせ**：この分析はルールと原文をしめすだけで、協力の相手を**おすすめしません**し、"
               "どちらにも**自動で連絡しません**。AI は協力する気持ちを判断しません。連絡するかどうかは人が決めます。\n"
-              "**評価していない 4 つの観点**：{dims}（評価していないことは、合わないという意味ではありません）。\n"
+              "**テーマと対象、協力の実現しやすさ、国をこえる文脈とコスト、段階とスケジュール**：双方の原文の根拠だけを示し、採点せず、順位にも影響しません。\n"
               "表示の説明：{fact}計画書の原文　{infer}AI の判断（Owner はまだ確認していません）　"
               "{suggest}次のステップの選択肢（Owner が決めます）",
         "ko": "---\n"
               "**1단계 안내**: 이 분석은 규칙과 원문만 보여 주며, 협력 상대를 **추천하지 않고** 어느 쪽에도 "
               "**자동으로 연락하지 않습니다**. AI는 협력 의사를 판단하지 않으며, 연락 여부는 사람이 결정합니다.\n"
-              "**평가하지 않은 네 가지 차원**: {dims} (평가하지 않았다고 해서 적합하지 않다는 뜻은 아닙니다).\n"
+              "**의제와 대상, 협력 실행 가능성, 국경을 넘는 맥락과 비용, 단계와 일정**: 양쪽 원문 근거만 보여 주며, 점수를 매기지 않고 순위에도 영향을 주지 않습니다.\n"
               "표시 설명: {fact}계획서 원문　{infer}AI 판단(Owner 미확인)　{suggest}다음 단계 선택지(Owner가 결정)",
     },
     # 媒合分析流程訊息（handler）

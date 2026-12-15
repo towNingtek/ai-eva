@@ -53,6 +53,7 @@
   // 卡片欄位內容、專案名稱、計畫原文不翻；伺服器給的中文欄位名只換顯示標籤，data-field 保持原鍵。
   const MATCH_I18N = {
     zh: {
+      fourTitle: "四個面向（只列原文依據，不評分）", fourVerdict: {"雙方都有依據": "雙方都有寫到", "只有一方有依據": "只有一方寫到", "雙方都沒有依據": "雙方都沒寫到"}, fourA: "發起方", fourT: "對象", fourNone: "（沒寫到）",
       notEvaluatedNote: x => `這次沒有評估：${x}（第一期不評估這些面向）`,
       editHint: (n, max) => `可以修改後再寄出（${n}／${max} 字）`, noLink: '附言不能含網址，請拿掉後再寄出',
       askEva: '問 Eva', askEvaSent: '→ Eva 在右邊回答',
@@ -72,6 +73,7 @@
       thin: '這一案的計畫理念資訊太少，還無法判斷能怎麼合作', askInfo: '補充我方資料',
     },
     en: {
+      fourTitle: "Four aspects (source quotes only, not scored)", fourVerdict: {"雙方都有依據": "Both mention it", "只有一方有依據": "Only one side mentions it", "雙方都沒有依據": "Neither mentions it"}, fourA: "Initiator", fourT: "Partner", fourNone: "(not mentioned)",
       notEvaluatedNote: x => `Not assessed this time: ${x} (outside phase 1)`,
       editHint: (n, max) => `You can edit this before sending (${n}/${max} characters)`, noLink: 'The message cannot contain links; please remove them',
       askEva: 'Ask Eva', askEvaSent: '→ Eva answers on the right',
@@ -94,6 +96,7 @@
       thin: 'This plan says too little about its philosophy to tell how you could work together yet', askInfo: 'Add details on our side',
     },
     ja: {
+      fourTitle: "4 つの観点（原文の根拠のみ・採点なし）", fourVerdict: {"雙方都有依據": "双方に記載あり", "只有一方有依據": "片方だけに記載あり", "雙方都沒有依據": "双方とも記載なし"}, fourA: "依頼側", fourT: "相手側", fourNone: "（記載なし）",
       notEvaluatedNote: x => `今回は評価していません：${x}（第 1 期の対象外）`,
       editHint: (n, max) => `送る前に書きかえられます（${n}／${max} 文字）`, noLink: 'メッセージに URL は入れられません。消してから送ってください',
       askEva: 'Eva に聞く', askEvaSent: '→ Eva が右側で答えます',
@@ -113,6 +116,7 @@
       thin: 'この案は計画の理念の情報が少なすぎて、どう協力できるかまだ判断できません', askInfo: 'こちらの情報を補う',
     },
     ko: {
+      fourTitle: "네 가지 관점(원문 근거만, 점수 없음)", fourVerdict: {"雙方都有依據": "양쪽 모두 언급", "只有一方有依據": "한쪽만 언급", "雙方都沒有依據": "양쪽 모두 언급 없음"}, fourA: "제안 측", fourT: "상대 측", fourNone: "(언급 없음)",
       notEvaluatedNote: x => `이번에는 평가하지 않음: ${x} (1단계 범위 밖)`,
       editHint: (n, max) => `보내기 전에 고칠 수 있습니다(${n}/${max}자)`, noLink: '메시지에 링크를 넣을 수 없습니다. 지운 뒤 보내 주세요',
       askEva: 'Eva에게 묻기', askEvaSent: '→ Eva가 오른쪽에서 답합니다',
@@ -442,6 +446,23 @@
       dl.append(node('dt', T.fields[k] || k), node('dd', valueText(v), {'data-field': k}));
     }
     if (dl.childNodes.length) el.append(dl);
+    // #300 四個面向：只列雙方原文依據與「依據在哪一邊」，不評分（預設收合，點開看原文）
+    const four = card['四個面向'] || {};
+    if (Object.keys(four).length) {
+      const box = node('details', null, {class: 'mc-four', 'data-four-dimensions': ''});
+      box.append(node('summary', T.fourTitle));
+      const list = node('dl');
+      for (const [name, d] of Object.entries(four)) {
+        list.append(node('dt', T.dims[name] || name, {'data-four': name}),
+          node('dd', T.fourVerdict[d['結論']] || d['結論'], {'data-four-verdict': d['結論']}));
+        for (const [who, quotes] of [[T.fourA, d['發起方原文']], [T.fourT, d['對象原文']]]) {
+          const q = (quotes || []).map(x => `「${x}」`).join(T.sep);
+          list.append(node('dd', `${who}：${q || T.fourNone}`, {class: 'mc-four-quote'}));
+        }
+      }
+      box.append(list);
+      el.append(box);
+    }
     // 未評估：第一期刻意不評估的面向 → 卡片最下方一行小字（不再佔一整列）
     const ne = Object.keys(card['未評估'] || {});
     if (ne.length) el.append(node('p', T.notEvaluatedNote(ne.map(n => T.dims[n] || n).join(T.sep)),

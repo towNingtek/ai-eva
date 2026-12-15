@@ -136,6 +136,7 @@ def public_cards(cards: Sequence[Mapping]) -> list[dict]:
             "rank": c["rank"], "target": c["target"], "name": c["name"],
             "fields": dict(c["fields"]),
             "未評估": dict(c.get("未評估") or {}),
+            "四個面向": dict(c.get("四個面向") or {}),   # #300：結論＋雙方原文（不含代號）
             "原文段落": list(c.get("原文段落") or []),
             "合作起步草案": c.get("合作起步草案"),
         }
@@ -449,6 +450,7 @@ async def record_run(result: Mapping, cards: Sequence[Mapping], *, tenant: str, 
                 )
                 await rec.add_judgement(conn, run_id, target=r["target"], dimension=dim, verdict=d["verdict"],
                                         rationale=d.get("rationale", d["verdict"]), evidence=evidence)
+            await eng.write_four_dimensions(conn, run_id, r)
         await rec.add_event(conn, run_id, "ranked", actor=actor,
                             payload={"order": result["order"], "ranking": result["ranking"],
                                      "profile_id": result["profile_id"]})

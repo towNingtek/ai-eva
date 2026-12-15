@@ -181,8 +181,9 @@ class TestReply:
     def test_not_evaluated_dimensions_and_disclaimer(self, env):
         """(d)"""
         _, out = analyze(env, ["t3", "t4"])
-        for d in NOT_EVALUATED:
+        for d in NOT_EVALUATED:                       # #300：四維改為「只列原文依據、不評分」，名稱仍明列
             assert d in out["reply"]
+        assert "不評分" in out["reply"]
         assert "不推薦" in out["reply"] and "不自動聯絡" in out["reply"]
 
 
@@ -240,7 +241,7 @@ class TestTargets:
         run(ma.toggle_target({"uuid": "t4"}))           # 取消
         out = run(ma.run_selected())
         assert [r["target"]["uuid"] for r in out["results"]] == ["t1", "t2", "t3"]
-        assert llm.calls == 4
+        assert llm.calls == 8      # #300：每案 B1–B8 一次＋四維一次（4 案 × 2）
         # HTML tag 去掉後，原文依據仍逐字存在
         assert "希望推動農事體驗教育" in out["reply"]
 
