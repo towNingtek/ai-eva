@@ -158,15 +158,16 @@ async def stream_reply(
     api_key: str | None = None,
     user: str | None = None,
     lang: str | None = None,
+    alias: str | None = None,
 ) -> str:
     """逐字產生一段回覆（不帶工具；townway#123）。
 
     給「資料已在提示詞裡、不需要再查工具」的場合用（例：專案媒合）。
-    系統提示與 run_copilot 相同，模型同樣走預設（make_llm），只是改成逐字輸出：
+    系統提示與 run_copilot 相同；alias 省略＝預設模型（與 run_copilot 相同），只是改成逐字輸出：
     每收到一段文字就呼叫 on_token(text)（async），最後回傳完整文字。
     """
     lang = resolve_lang(lang)
-    llm = make_llm(api_key=api_key, user=user, streaming=True)
+    llm = make_llm(alias=alias or None, api_key=api_key, user=user, streaming=True)
     msgs: list = [SystemMessage(content=with_output_language(COPILOT_SYSTEM, lang))]
     msgs += [m for m in (history or []) if m is not None]
     msgs.append(HumanMessage(content=user_text))

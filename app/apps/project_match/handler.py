@@ -252,8 +252,9 @@ async def _match_one(mine: dict, partner: dict, history: list, api_key, user) ->
         await msg.stream_token(piece)
 
     try:
-        reply = await stream_reply(build_intent([mine, partner]), history,
-                                   on_token=on_token, api_key=api_key, user=user)
+        from app.settings import PROJECT_MATCH_MODEL
+        reply = await stream_reply(build_intent([mine, partner]), history, on_token=on_token,
+                                   api_key=api_key, user=user, alias=PROJECT_MATCH_MODEL or None)
     except Exception as exc:  # noqa: BLE001
         logger.exception("project_match: 媒合分析失敗 %s × %s", mine.get("uuid"), partner.get("uuid"))
         msg.content = f"⚠️ {mine.get('name')} × {partner.get('name')} 媒合分析失敗（{type(exc).__name__}）。"

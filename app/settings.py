@@ -22,6 +22,9 @@ LITELLM_CHEAP_MODEL = os.getenv("LITELLM_CHEAP_MODEL", "local-cheap")
 # 空字串＝跟 LITELLM_DEFAULT_MODEL。
 MATCH_CARDS_MODEL = os.getenv("MATCH_CARDS_MODEL", "").strip()
 MATCH_ASK_MODEL = os.getenv("MATCH_ASK_MODEL", "").strip()
+# 舊版「專案媒合」（project_match）的模型；空字串＝跟 LITELLM_DEFAULT_MODEL（townway#123：
+# 測試站設成與正式站相同的模型，前後速度比較才有意義）。
+PROJECT_MATCH_MODEL = os.getenv("PROJECT_MATCH_MODEL", "").strip()
 
 LINE_CHANNEL_SECRET = os.getenv("LINE_CHANNEL_SECRET", "").strip()
 LINE_CHANNEL_ACCESS_TOKEN = os.getenv("LINE_CHANNEL_ACCESS_TOKEN", "").strip()

@@ -389,3 +389,18 @@ class TestParallelStreaming:
             "（專案媒合：專案001 × 專案002）", "002",
             "（專案媒合：專案001 × 專案003）", "003",
         ]
+
+    def test_model_setting_passed_through(self, env, monkeypatch):
+        """PROJECT_MATCH_MODEL 有設 → 用它；沒設（空字串）→ alias=None＝預設模型（與改前相同）。"""
+        import app.settings as settings
+        seen = []
+
+        async def capture(text, _h=None, *, on_token=None, alias=None, **_kw):
+            seen.append(alias)
+            return "ok"
+
+        monkeypatch.setattr(settings, "PROJECT_MATCH_MODEL", "openai-5.4-xiaozhen")
+        self._run(env, monkeypatch, ["u002"], capture)
+        monkeypatch.setattr(settings, "PROJECT_MATCH_MODEL", "")
+        self._run(env, monkeypatch, ["u002"], capture)
+        assert seen == ["openai-5.4-xiaozhen", None]
