@@ -14,6 +14,7 @@
 錯誤處理（ai-eva#137）：CMS 查詢失敗 / 權限不足要講清楚並記 log，
 不可以被誤報成「專案不足」。「專案不足」只在真的少於 2 個專案時出現。
 """
+import asyncio
 import logging
 import re
 
@@ -22,7 +23,7 @@ from uuid import uuid4
 import chainlit as cl
 from langchain_core.messages import AIMessage, HumanMessage
 
-from app.core.copilot import run_copilot
+from app.core.copilot import stream_reply
 
 logger = logging.getLogger(__name__)
 
@@ -235,30 +236,54 @@ async def match_more(action: cl.Action):
     await load_batch(runtime, state, element)
 
 
+def _title(mine: dict, partner: dict) -> str:
+    return f"### 🤝 {mine.get('name')} × {partner.get('name')}\n\n"
+
+
+async def _match_one(mine: dict, partner: dict, history: list, api_key, user) -> str | None:
+    """一個對象：先送出帶標題的訊息，再逐字把分析寫進去（townway#123 B）。
+
+    每個對象各自一則訊息、各自逐字；失敗只影響這一則。回傳完整分析（失敗回 None）。
+    """
+    msg = cl.Message(content=_title(mine, partner))
+    await msg.send()
+
+    async def on_token(piece: str) -> None:
+        await msg.stream_token(piece)
+
+    try:
+        reply = await stream_reply(build_intent([mine, partner]), history,
+                                   on_token=on_token, api_key=api_key, user=user)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("project_match: 媒合分析失敗 %s × %s", mine.get("uuid"), partner.get("uuid"))
+        msg.content = f"⚠️ {mine.get('name')} × {partner.get('name')} 媒合分析失敗（{type(exc).__name__}）。"
+        await msg.update()
+        return None
+    reply = reply or "（專案媒合沒有產生回應）"
+    msg.content = _title(mine, partner) + reply
+    await msg.update()
+    return reply
+
+
 async def run_matches(runtime, mine: dict, partners: list[dict]) -> None:
-    """我的專案 × 每個對象，各送一次 LLM、各出一張卡。"""
+    """我的專案 × 每個對象，各送一次 LLM、各出一則訊息（townway#123）。
+
+    A：所有對象同時送出（不再一個做完才做下一個），總時間約等於最慢的那一個。
+    每個對象只帶進入媒合前的對話紀錄，彼此獨立、不受選擇順序影響；
+    完成後照使用者勾選的順序寫回對話紀錄，追問時仍看得到每一份分析。
+    B：逐字輸出（stream_reply），第一個字幾秒內就出現。
+    模型、提示詞與之前相同（build_intent＋副駕系統提示、預設模型）。
+    """
     history = cl.user_session.get("cms_history") or []
-    for partner in partners:
-        pair = [mine, partner]
-        try:
-            result = await run_copilot(
-                runtime,
-                build_intent(pair),
-                history,
-                api_key=cl.user_session.get("llm_key"),
-                user=cl.user_session.get("llm_user"),
-            )
-            reply = result.get("reply") or "（專案媒合沒有產生回應）"
-            history = history + [
-                HumanMessage(content=f"（專案媒合：{mine.get('name')} × {partner.get('name')}）"),
-                AIMessage(content=reply),
-            ]
-            await cl.Message(content=f"### 🤝 {mine.get('name')} × {partner.get('name')}\n\n{reply}").send()
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("project_match: 媒合分析失敗 %s × %s", mine.get("uuid"), partner.get("uuid"))
-            await cl.Message(
-                content=f"⚠️ {mine.get('name')} × {partner.get('name')} 媒合分析失敗（{type(exc).__name__}）。"
-            ).send()
+    api_key, user = cl.user_session.get("llm_key"), cl.user_session.get("llm_user")
+    replies = await asyncio.gather(*(_match_one(mine, p, history, api_key, user) for p in partners))
+    for partner, reply in zip(partners, replies):
+        if reply is None:
+            continue
+        history = history + [
+            HumanMessage(content=f"（專案媒合：{mine.get('name')} × {partner.get('name')}）"),
+            AIMessage(content=reply),
+        ]
     cl.user_session.set("cms_history", history[-12:])
 
 
