@@ -150,6 +150,38 @@ async def run_copilot(
     return {"reply": (final.content or "").strip() or "（查了多輪仍未完成）", "pending": None}
 
 
+async def stream_reply(
+    user_text: str,
+    history: list | None = None,
+    *,
+    on_token=None,
+    api_key: str | None = None,
+    user: str | None = None,
+    lang: str | None = None,
+    alias: str | None = None,
+) -> str:
+    """逐字產生一段回覆（不帶工具；townway#123）。
+
+    給「資料已在提示詞裡、不需要再查工具」的場合用（例：專案媒合）。
+    系統提示與 run_copilot 相同；alias 省略＝預設模型（與 run_copilot 相同），只是改成逐字輸出：
+    每收到一段文字就呼叫 on_token(text)（async），最後回傳完整文字。
+    """
+    lang = resolve_lang(lang)
+    llm = make_llm(alias=alias or None, api_key=api_key, user=user, streaming=True)
+    msgs: list = [SystemMessage(content=with_output_language(COPILOT_SYSTEM, lang))]
+    msgs += [m for m in (history or []) if m is not None]
+    msgs.append(HumanMessage(content=user_text))
+    parts: list[str] = []
+    async for chunk in llm.astream(msgs):
+        piece = getattr(chunk, "content", "") or ""
+        if not isinstance(piece, str) or not piece:
+            continue
+        parts.append(piece)
+        if on_token is not None:
+            await on_token(piece)
+    return "".join(parts).strip()
+
+
 async def execute_confirmed(runtime, name: str, args: dict) -> dict:
     """使用者確認後，以 confirmed=True 真執行 pending 寫類工具。
 
