@@ -66,16 +66,31 @@ class FakeChainlit:
     def __init__(self, session: dict):
         self._session = dict(session)
         self.sent: list[str] = []
+        self.messages: list = []
         self.snapshots: list[dict] = []  # 每次 element.update() 時的 props
         outer = self
 
         class Message:
+            """send() 記一筆；stream_token()／update() 就地改同一筆（模擬 Chainlit 逐字輸出）。"""
+
             def __init__(self, content: str = "", elements=None, **kwargs):
                 self.content = content
+                self._idx = None
+                self.tokens: list[str] = []
 
             async def send(self):
+                self._idx = len(outer.sent)
                 outer.sent.append(self.content)
+                outer.messages.append(self)
                 return self
+
+            async def stream_token(self, token: str):
+                self.tokens.append(token)
+                self.content += token
+                outer.sent[self._idx] = self.content
+
+            async def update(self):
+                outer.sent[self._idx] = self.content
 
         class CustomElement:
             def __init__(self, name: str, display: str = "inline", props=None):
@@ -107,12 +122,15 @@ def env(monkeypatch):
         fake = FakeChainlit({"cms_runtime": runtime, "cms_history": []})
         llm: list[str] = []
 
-        async def fake_run_copilot(_runtime, text, _history=None, **_kw):
+        async def fake_stream_reply(text, _history=None, *, on_token=None, **_kw):
             llm.append(text)
-            return {"reply": "（媒合結果）"}
+            for piece in ("（媒合", "結果）"):
+                if on_token is not None:
+                    await on_token(piece)
+            return "（媒合結果）"
 
         monkeypatch.setattr(pm, "cl", fake)
-        monkeypatch.setattr(pm, "run_copilot", fake_run_copilot)
+        monkeypatch.setattr(pm, "stream_reply", fake_stream_reply)
         return fake, llm
 
     return _make
@@ -286,14 +304,76 @@ class TestErrors:
         fake, _ = open_panel(env, rt)
         calls = []
 
-        async def flaky(_rt, text, _h=None, **_kw):
+        async def flaky(text, _h=None, **_kw):
             calls.append(text)
             if len(calls) == 1:
                 raise TimeoutError()
-            return {"reply": "ok"}
+            return "ok"
 
-        monkeypatch.setattr(pm, "run_copilot", flaky)
+        monkeypatch.setattr(pm, "stream_reply", flaky)
         asyncio.run(pm.match_run(Action({"mine": "u001", "partners": ["u002", "u003"]})))
         assert any("媒合分析失敗（TimeoutError）" in m for m in fake.sent)
         assert sum(m.startswith("### 🤝") for m in fake.sent) == 1
         assert fake.get("match_element").props["running"] is False
+
+
+class TestParallelStreaming:
+    """townway#123：多個對象同時跑（A）＋逐字輸出（B）。"""
+
+    def _run(self, env, monkeypatch, partners, fn):
+        rt = StubRuntime(pool(5))
+        fake, _ = open_panel(env, rt)
+        monkeypatch.setattr(pm, "stream_reply", fn)
+        asyncio.run(pm.match_run(Action({"mine": "u001", "partners": partners})))
+        return fake
+
+    def test_partners_run_concurrently(self, env, monkeypatch):
+        """3 個對象各睡 0.3 秒：同時跑總時間 < 0.6 秒（依序要 ≥ 0.9 秒）；同時在跑的數量 = 3。"""
+        import time
+        running, peak = [0], [0]
+
+        async def slow(text, _h=None, *, on_token=None, **_kw):
+            running[0] += 1
+            peak[0] = max(peak[0], running[0])
+            await asyncio.sleep(0.3)
+            running[0] -= 1
+            return "ok"
+
+        t0 = time.monotonic()
+        self._run(env, monkeypatch, ["u002", "u003", "u004"], slow)
+        assert time.monotonic() - t0 < 0.6
+        assert peak[0] == 3
+
+    def test_each_partner_streams_into_its_own_message(self, env, monkeypatch):
+        """每個對象一則訊息，先有標題、再逐字長出內容；最後內容＝標題＋完整分析。"""
+        async def stream(text, _h=None, *, on_token=None, **_kw):
+            name = "專案002" if "專案002" in text else "專案003"
+            for piece in (name, "-分析", "-完成"):
+                await on_token(piece)
+            return f"{name}-分析-完成"
+
+        fake = self._run(env, monkeypatch, ["u002", "u003"], stream)
+        cards = [m for m in fake.messages if m.content.startswith("### 🤝")]
+        assert len(cards) == 2
+        for m in cards:
+            assert len(m.tokens) == 3                      # 逐字，不是一次整段
+            partner = "專案002" if "專案002" in m.content.splitlines()[0] else "專案003"
+            assert m.content.endswith(f"{partner}-分析-完成")
+
+    def test_partners_are_independent_and_history_keeps_order(self, env, monkeypatch):
+        """每個對象只帶媒合前的對話紀錄（不互相參考）；完成後照勾選順序寫回 history。"""
+        seen_history_len = []
+
+        async def stream(text, history=None, *, on_token=None, **_kw):
+            seen_history_len.append(len(history or []))
+            # 讓第一個勾選的對象最慢完成，確認寫回順序仍照勾選順序
+            await asyncio.sleep(0.2 if "專案002" in text else 0.0)
+            return "002" if "專案002" in text else "003"
+
+        fake = self._run(env, monkeypatch, ["u002", "u003"], stream)
+        assert seen_history_len == [0, 0]
+        hist = fake.get("cms_history")
+        assert [h.content for h in hist] == [
+            "（專案媒合：專案001 × 專案002）", "002",
+            "（專案媒合：專案001 × 專案003）", "003",
+        ]
