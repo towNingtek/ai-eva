@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 MIN_PROJECTS = 2
 BATCH_SIZE = 20
 SESSION_KEY = "match_state"
+STREAM_FLUSH_S = 0.25   # 逐字輸出時，每 0.25 秒把累積的文字送一次（townway#123）
 
 NEED_TWO_PROJECTS = (
     "⚠️ 專案媒合至少需要兩個專案，目前可用的專案不足。"
@@ -236,13 +237,28 @@ async def _match_one(mine: dict, partner: dict, history: list, api_key, user) ->
     msg = cl.Message(content=_title(mine, partner))
     await msg.send()
 
+    # 逐字但分批送：模型一秒吐幾十段，每段各送一次 websocket 會塞爆前端（實測 2 個對象約 3,500 則，
+    # 模型 36 秒寫完、畫面 90 秒後還在補）。累積到 STREAM_FLUSH_S 秒才送一次，畫面一樣持續往下長。
+    buf: list[str] = []
+    last = [asyncio.get_running_loop().time()]
+
+    async def flush() -> None:
+        if buf:
+            chunk = "".join(buf)
+            buf.clear()
+            await msg.stream_token(chunk)
+        last[0] = asyncio.get_running_loop().time()
+
     async def on_token(piece: str) -> None:
-        await msg.stream_token(piece)
+        buf.append(piece)
+        if asyncio.get_running_loop().time() - last[0] >= STREAM_FLUSH_S:
+            await flush()
 
     try:
         from app.settings import PROJECT_MATCH_MODEL
         reply = await stream_reply(build_intent([mine, partner]), history, on_token=on_token,
                                    api_key=api_key, user=user, alias=PROJECT_MATCH_MODEL or None)
+        await flush()
     except Exception as exc:  # noqa: BLE001
         logger.exception("project_match: 媒合分析失敗 %s × %s", mine.get("uuid"), partner.get("uuid"))
         msg.content = f"⚠️ {mine.get('name')} × {partner.get('name')} 媒合分析失敗（{type(exc).__name__}）。"

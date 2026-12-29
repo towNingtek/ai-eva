@@ -346,17 +346,21 @@ class TestParallelStreaming:
 
     def test_each_partner_streams_into_its_own_message(self, env, monkeypatch):
         """每個對象一則訊息，先有標題、再逐字長出內容；最後內容＝標題＋完整分析。"""
+        monkeypatch.setattr(pm, "STREAM_FLUSH_S", 0.05)
+
         async def stream(text, _h=None, *, on_token=None, **_kw):
             name = "專案002" if "專案002" in text else "專案003"
             for piece in (name, "-分析", "-完成"):
                 await on_token(piece)
+                await asyncio.sleep(0.08)                  # 模擬模型分段吐字，間隔大於送出間隔
             return f"{name}-分析-完成"
 
         fake = self._run(env, monkeypatch, ["u002", "u003"], stream)
         cards = [m for m in fake.messages if m.content.startswith("### 🤝")]
         assert len(cards) == 2
         for m in cards:
-            assert len(m.tokens) == 3                      # 逐字，不是一次整段
+            assert len(m.tokens) >= 2                      # 分多次長出來，不是一次整段
+            assert "".join(m.tokens).endswith("-分析-完成")
             partner = "專案002" if "專案002" in m.content.splitlines()[0] else "專案003"
             assert m.content.endswith(f"{partner}-分析-完成")
 
@@ -392,3 +396,18 @@ class TestParallelStreaming:
         monkeypatch.setattr(settings, "PROJECT_MATCH_MODEL", "")
         self._run(env, monkeypatch, ["u002"], capture)
         assert seen == ["openai-5.4-xiaozhen", None]
+
+    def test_tokens_are_batched_not_sent_one_by_one(self, env, monkeypatch):
+        """模型吐 400 段（約 1 秒）→ 送到畫面的次數遠少於 400，但內容一字不漏、仍分多次出現。"""
+        monkeypatch.setattr(pm, "STREAM_FLUSH_S", 0.1)
+
+        async def chatty(text, _h=None, *, on_token=None, **_kw):
+            for i in range(400):
+                await on_token(f"{i % 10}")
+                await asyncio.sleep(0.0025)
+            return "".join(f"{i % 10}" for i in range(400))
+
+        fake = self._run(env, monkeypatch, ["u002"], chatty)
+        card = next(m for m in fake.messages if m.content.startswith("### 🤝"))
+        assert 3 <= len(card.tokens) <= 40                  # 分批：幾次到幾十次，不是 400 次
+        assert "".join(card.tokens) == "".join(f"{i % 10}" for i in range(400))
