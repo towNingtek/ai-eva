@@ -411,3 +411,41 @@ class TestParallelStreaming:
         card = next(m for m in fake.messages if m.content.startswith("### 🤝"))
         assert 3 <= len(card.tokens) <= 40                  # 分批：幾次到幾十次，不是 400 次
         assert "".join(card.tokens) == "".join(f"{i % 10}" for i in range(400))
+
+
+class TestStreamReplyReal:
+    """呼叫真的 copilot.stream_reply（只把模型換成假的），確認這個分支上的相依都存在、逐字回呼正常。"""
+
+    def test_stream_reply_runs_on_this_branch(self, monkeypatch):
+        from app.core import copilot
+
+        class Chunk:
+            def __init__(self, c):
+                self.content = c
+
+        class FakeLLM:
+            def __init__(self):
+                self.msgs = None
+
+            async def astream(self, msgs):
+                self.msgs = msgs
+                for c in ("合作", "提案", ""):
+                    yield Chunk(c)
+
+        fake = FakeLLM()
+        seen = {}
+
+        def make_llm(**kw):
+            seen.update(kw)
+            return fake
+
+        monkeypatch.setattr(copilot, "make_llm", make_llm)
+        pieces = []
+
+        async def on_token(p):
+            pieces.append(p)
+
+        out = asyncio.run(copilot.stream_reply("題目", [], on_token=on_token, alias="m1"))
+        assert out == "合作提案" and pieces == ["合作", "提案"]
+        assert seen["streaming"] is True and seen["alias"] == "m1"
+        assert fake.msgs[0].content.startswith(copilot.COPILOT_SYSTEM[:20])
